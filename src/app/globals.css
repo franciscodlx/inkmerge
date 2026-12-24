@@ -1,0 +1,417 @@
+@page {
+  size: letter;
+  margin: 0;
+}
+
+:root {
+  color-scheme: light;
+  --text: #14182b;
+  --desk: #e6ecf0;
+  --line: #7b8794;
+  --ink: #1f3fa8;
+  --printed: #fff;
+  --pen: #ffef9e;
+  --record: #fbd3dc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--text);
+  font:
+    1.125rem/1.5 var(--font),
+    system-ui,
+    sans-serif;
+}
+
+main {
+  max-inline-size: 68rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 7vw, 4.75rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+p {
+  max-inline-size: 62ch;
+}
+
+.brand {
+  margin: 0 0 1.5rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.hero {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  padding-block: 1rem 3rem;
+}
+
+section {
+  padding-block: 2rem;
+  border-block-start: 2px solid var(--text);
+}
+
+/* The three copies of a carbon form */
+.plies {
+  display: grid;
+  margin: 0;
+}
+
+.ply {
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--line);
+}
+
+.ply + .ply {
+  margin-block-start: -1px;
+}
+
+.ply dt {
+  font-size: 1rem;
+}
+
+.ply dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.ply-printed {
+  background: var(--printed);
+}
+
+.ply-pen {
+  background: var(--pen);
+  color: var(--ink);
+}
+
+.ply-record {
+  background: var(--record);
+}
+
+.hero .ply {
+  position: relative;
+  padding-block: 1rem 1.75rem;
+  box-shadow: 0 2px 0 rgb(20 24 43 / 12%);
+}
+
+.hero .ply:nth-child(2) {
+  margin-inline: 1.25rem -1.25rem;
+}
+
+.hero .ply:nth-child(3) {
+  margin-inline: 2.5rem -2.5rem;
+}
+
+.hero .plies {
+  padding-inline-end: 2.5rem;
+}
+
+@media (width >= 56rem) {
+  .hero {
+    grid-template-columns: 1.3fr 1fr;
+  }
+}
+
+/* Controls */
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-block-size: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ink);
+  color: #fff;
+}
+
+button:disabled {
+  border-color: #5b6472;
+  background: #d3dae0;
+  color: #3d4552;
+  cursor: not-allowed;
+}
+
+input[type='text'] {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid #5b6472;
+  border-radius: 0.25rem;
+  background: #fff;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-block: 1.25rem;
+}
+
+.actions p {
+  margin: 0;
+}
+
+.file {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin-block: 1rem;
+  font-weight: 700;
+}
+
+.file input {
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  font-weight: 400;
+}
+
+.message {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 3;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  background: var(--text);
+  color: #fff;
+}
+
+.message:empty {
+  visibility: hidden;
+  padding: 0;
+}
+
+/* Records */
+.table-wrapper {
+  container-type: inline-size;
+  overflow: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+caption {
+  padding: 0.75rem;
+  text-align: start;
+  font-weight: 700;
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  border-block-start: 1px solid #c3ccd4;
+  text-align: start;
+}
+
+tbody th span {
+  display: block;
+  font-weight: 400;
+}
+
+@container (width < 46rem) {
+  table,
+  tbody,
+  tr,
+  th,
+  td,
+  caption {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tr {
+    padding-block-end: 0.75rem;
+    border-block-start: 2px solid var(--text);
+  }
+
+  th,
+  td {
+    border: 0;
+  }
+
+  td {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    align-items: center;
+  }
+
+  td::before {
+    content: attr(data-label);
+  }
+}
+
+/* The page on screen */
+.desk canvas {
+  display: block;
+  inline-size: min(100%, 48rem);
+  block-size: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+  cursor: crosshair;
+  touch-action: pinch-zoom;
+}
+
+/* Review */
+.people {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people > li {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.stale {
+  margin-block: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--record);
+}
+
+.mark {
+  display: grid;
+  grid-template-columns: minmax(6rem, 16rem) 1fr;
+  gap: 1rem;
+  align-items: start;
+  padding-block: 0.75rem;
+}
+
+.crop {
+  max-inline-size: 100%;
+  max-block-size: 6rem;
+  border: 1px solid var(--line);
+}
+
+.reading label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.reading label.tick,
+.ply label {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.outcome {
+  margin: 0.25rem 0 0;
+}
+
+.conflict {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.conflict legend {
+  padding: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+@media (width < 40rem) {
+  .mark {
+    grid-template-columns: 1fr;
+  }
+
+  .hero .plies {
+    padding: 0;
+  }
+
+  .hero .ply:nth-child(n) {
+    margin-inline: 0;
+  }
+}
+
+.paper {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  main {
+    max-inline-size: none;
+    padding: 0;
+  }
+
+  main > :not(.paper) {
+    display: none;
+  }
+
+  .paper {
+    display: block;
+  }
+
+  .paper svg {
+    display: block;
+    inline-size: 100vw;
+    block-size: auto;
+  }
+}

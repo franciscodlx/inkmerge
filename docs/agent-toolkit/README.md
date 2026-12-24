@@ -1,0 +1,17 @@
+# Agent Toolkit evidence
+
+The `aws-amplify` skill was installed from the AWS Agent Toolkit before the first line of code, then loaded by Claude Code in the session that built the app.
+
+```console
+$ aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code
+2026-12-24T06:11:56Z
+  Installed aws-amplify (v3) to Claude Code — ~/.claude/skills.
+```
+
+What the skill has changed so far:
+
+- We learned that the Basic plan pauses idle backends, which shaped [ADR 4](../adr/0004-amplify-and-homelab.md).
+- Security headers are set in `next.config.ts`, because `amplify.jsonc` has no setting for them.
+- Next.js is above 16.2, the version its Amplify adapter supports without warnings.
+
+Still to add: a screenshot of the skill loading, and its use for the backend and the deploy.
