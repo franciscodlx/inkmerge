@@ -246,6 +246,7 @@ export const Workspace = ({ space, initial, onStartOver }: Props) => {
             inked={scan.result.inked}
             current={table}
             busy={busy}
+            handwriting={space.handwriting}
             onMerge={(writes) => void merge(writes)}
           />
         </section>

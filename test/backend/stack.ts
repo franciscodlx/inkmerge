@@ -43,6 +43,12 @@ const amplify = (...args: string[]) =>
 
 export const cleanUp = (): void => {
   amplify('db', 'query', `delete from public.teams where name like 'test-${run} %'`);
+  const people = emails.map((email) => `'${email}'`).join(', ');
+  if (people) {
+    query(
+      `delete from private.reading_counts where who in (select id from auth."user" where email in (${people}))`,
+    );
+  }
   for (const email of emails.splice(0)) {
     try {
       amplify('backend', 'user', 'delete', '--email', email, '--yes');
@@ -50,4 +56,26 @@ export const cleanUp = (): void => {
       // The person never finished signing up, so there is nobody to remove.
     }
   }
+};
+
+const query = (sql: string): Record<string, string>[] =>
+  JSON.parse(amplify('db', 'query', sql, '--output', 'json').toString()) as Record<string, string>[];
+
+const TODAY = "(now() at time zone 'utc')::date";
+
+/** Readings everybody has used today on this local stack. */
+export const usedToday = (): number =>
+  Number(
+    query(
+      `select coalesce(sum(used), 0) as used from private.reading_counts where day = ${TODAY} and who = '*'`,
+    )[0]?.used,
+  );
+
+export const setUsedToday = (used: number): void => {
+  query(
+    used > 0
+      ? `insert into private.reading_counts values (${TODAY}, '*', ${used})
+         on conflict (day, who) do update set used = excluded.used`
+      : `delete from private.reading_counts where day = ${TODAY} and who = '*'`,
+  );
 };

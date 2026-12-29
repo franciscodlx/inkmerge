@@ -2,16 +2,16 @@
 
 Submissions close January 15, 2027, 11:59 p.m. PT. Each iteration ends with `pnpm check` and `pnpm e2e` passing.
 
-| #   | Iteration                                                                               | Status |
-| --- | --------------------------------------------------------------------------------------- | ------ |
-| 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done   |
-| 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done   |
-| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Next   |
-| 4   | Preview deploy, then production. Homelab check and alerts. CI                           |        |
-| 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence |        |
-| 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |        |
-| 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |        |
-| 8   | Submission: article, video under 3 minutes, measured costs, final accessibility pass    |        |
+| #   | Iteration                                                                               | Status                                                                  |
+| --- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done                                                                    |
+| 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done                                                                    |
+| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Built. Waits for Bedrock access on the account and for real handwriting |
+| 4   | Preview deploy (done 2026-12-29), then production. Homelab check and alerts. CI         | Next                                                                    |
+| 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence |                                                                         |
+| 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |                                                                         |
+| 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |                                                                         |
+| 8   | Submission: article, video under 3 minutes, measured costs, final accessibility pass    |                                                                         |
 
 ## Submission checklist
 

@@ -1,5 +1,6 @@
 import type { Point } from '@/domain/geometry';
 import type { CellWrite, MovedCell } from '@/domain/cell-write';
+import type { GrayImage } from '@/domain/ink';
 import type { Sheet, Table } from '@/domain/sheet';
 
 export interface Photo {
@@ -30,9 +31,23 @@ export interface RecordBook {
   write(writes: readonly CellWrite[]): Promise<readonly MovedCell[]>;
 }
 
+export type Reading =
+  | { readonly status: 'read'; readonly text: string }
+  | { readonly status: 'unclear' }
+  | { readonly status: 'limit' }
+  | { readonly status: 'unavailable' };
+
+/** Suggests what a handwritten note says. A person always confirms it. */
+export interface HandwritingReader {
+  /** Never rejects: a reader that is off, slow or over its limit says so, and the person types the note. */
+  read(ink: GrayImage): Promise<Reading>;
+}
+
 /** Where a person works: the demo in their browser, or their team's shared records. */
 export interface Space {
   readonly id: string;
   readonly records: RecordBook;
   readonly sheets: SheetStore;
+  /** Null where nothing may leave the browser, as in the demo. */
+  readonly handwriting: HandwritingReader | null;
 }

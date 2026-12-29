@@ -13,6 +13,8 @@ export interface InkedCell {
   readonly verdict: Exclude<InkVerdict, 'blank'>;
   /** The straightened crop: the evidence a person checks the reading against. */
   readonly crop: GrayImage;
+  /** Only where the pen writes. What was printed in the cell stays out of it. */
+  readonly ink: GrayImage;
 }
 
 export type ScanResult =
@@ -70,7 +72,15 @@ export const scanSheet = async (photo: Photo, codes: CodeReader, sheets: SheetSt
     const verdict = judgeInk(inkArea(gray, pageToPhoto, shift(penArea)));
     return verdict === 'blank'
       ? []
-      : [{ rowId, column, verdict, crop: extract(gray, pageToPhoto, shift(box)) }];
+      : [
+          {
+            rowId,
+            column,
+            verdict,
+            crop: extract(gray, pageToPhoto, shift(box)),
+            ink: extract(gray, pageToPhoto, shift(penArea)),
+          },
+        ];
   });
   return { status: 'read', sheet, inked, markersFound: found.size };
 };

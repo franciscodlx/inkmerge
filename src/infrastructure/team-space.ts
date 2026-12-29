@@ -2,6 +2,7 @@ import type { Space } from '@/application/ports';
 import type { MovedCell } from '@/domain/cell-write';
 import type { Table } from '@/domain/sheet';
 import type { Backend } from './backend';
+import { httpHandwritingReader, readingsAvailable } from './http-handwriting-reader';
 import { cellValueOf, parseColumns, parseRow, parseSheet } from './sheet-json';
 
 export interface Team {
@@ -46,6 +47,7 @@ export const joinTeam = async (backend: Backend, inviteCode: string): Promise<st
 /** A team's shared records and printed pages. */
 export const teamSpace = (backend: Backend, team: Team): Space => ({
   id: team.id,
+  handwriting: readingsAvailable ? httpHandwritingReader(() => accessToken(backend)) : null,
   records: {
     async load() {
       const { data, error } = await backend
@@ -89,6 +91,11 @@ export const teamSpace = (backend: Backend, team: Team): Space => ({
     },
   },
 });
+
+const accessToken = async (backend: Backend): Promise<string | null> => {
+  const { data } = await backend.auth.getSession();
+  return data.session?.access_token ?? null;
+};
 
 export class BackendError extends Error {
   readonly code: string;

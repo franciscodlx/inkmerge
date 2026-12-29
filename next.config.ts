@@ -23,6 +23,8 @@ const config: NextConfig = {
   env: {
     AMPLIFY_BACKEND_URL: backendUrl,
     AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY,
+    // Offer the button only where a model is connected.
+    HANDWRITING: process.env.BEDROCK_MODEL_ID ? 'on' : 'off',
   },
   headers: () =>
     Promise.resolve([

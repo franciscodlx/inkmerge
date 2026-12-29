@@ -60,7 +60,7 @@ ESLint enforces the direction of these layers. Decisions are in [`docs/adr`](doc
 
 ## Limits today
 
-- Handwritten notes are typed by the reviewer from their picture. Reading them with Amazon Bedrock is iteration 3.
+- Handwritten notes are typed by the reviewer from their picture. With `BEDROCK_REGION` and `BEDROCK_MODEL_ID` set at build time, signed-in teams can ask Amazon Bedrock for a suggestion, which a person still confirms ([ADR 5](docs/adr/0005-ai-only-for-handwriting.md)). Its accuracy on real handwriting is [not measured yet](evals/handwriting/README.md).
 - A team works on one example round. Your own tables are iteration 6.
 - Anyone with a team’s link can join. Replacing the link and removing people are pending.
 - Teammates’ changes appear when the window comes back into focus, not live.

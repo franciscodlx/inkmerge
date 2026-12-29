@@ -85,6 +85,58 @@ test('two people share the records, and a merge never erases what the other one 
   await elsewhere.close();
 });
 
+test('the handwriting is suggested, and nothing merges until a person agrees', async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await createAccount(page, 'reader');
+  await page.getByLabel('Name your team').fill(teamName('Reading room'));
+  await page.getByRole('button', { name: 'Create the team' }).click();
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
+
+  const read = page.getByRole('button', { name: 'Read the handwriting' });
+  const note = page.getByLabel('Note for the next visit: what does it say?');
+  const merge = page.getByRole('button', { name: 'Merge into the records' });
+
+  // The model is down: say so, and let the person type.
+  await page.route('**/api/readings', (route) => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await read.click();
+  await status(page, 'could not be read right now');
+  await expect(note).toHaveValue('');
+
+  // The day is spent.
+  await page.route('**/api/readings', (route) => route.fulfill({ status: 429, json: {} }), { times: 1 });
+  await read.click();
+  await status(page, 'readings are used up');
+
+  // Too hard to read.
+  await page.route('**/api/readings', (route) => route.fulfill({ json: { note: null } }), { times: 1 });
+  await read.click();
+  await expect(page.getByText('Could not read it. Type what it says.')).toBeVisible();
+
+  await read.click();
+  await expect(note).toHaveValue('Knock on the window');
+  await status(page, '1 of 1 note read');
+  await expect(merge).toBeDisabled();
+  await axe(page);
+  await page.getByRole('region', { name: '3. Merge the ink' }).screenshot({
+    path: testInfo.outputPath('suggested.png'),
+  });
+
+  await page.getByRole('button', { name: /^Looks right/ }).press('Enter');
+  await expect(note).toBeFocused();
+  await expect(merge).toBeEnabled();
+});
+
+test('nobody reads handwriting without signing in', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
+  await expect(page.getByLabel('Note for the next visit: what does it say?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read the handwriting' })).toHaveCount(0);
+  expect((await request.post('/api/readings', { data: Buffer.from('x') })).status()).toBe(401);
+});
+
 test('an invitation nobody made is explained', async ({ page }) => {
   await page.goto(`/#join=${'0'.repeat(32)}`);
   await createAccount(page, 'lost');

@@ -18,6 +18,7 @@ export const browserSpace: Space = {
       return Promise.resolve(moved);
     },
   },
+  handwriting: null,
   sheets: {
     find: (id) => Promise.resolve(readSheets().find((sheet) => sheet.id === id) ?? null),
     save(sheet) {

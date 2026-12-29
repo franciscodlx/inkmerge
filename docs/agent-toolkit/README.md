@@ -16,4 +16,7 @@ What the skill has changed so far:
 - The skill scaffolded the backend (`local init --type fullstack`) and shaped its migration: policies per team through a `private` helper, explicit grants, and policies tested as real users instead of through SQL.
 - It led us to the Managed Sign-in Page, and to keep the browser tests' address out of production's trusted origins.
 
-Still to add: a screenshot of the skill loading, and its use for the deploy.
+- It guided the first `preview` deploy (2026-12-29): app, backend and migration in one command.
+- Its Bedrock guide shaped the handwriting reader: the app's own role instead of a key, sign-in and a limit on the route, and a model connected by its exact ARN.
+
+Still to add: a screenshot of the skill loading.

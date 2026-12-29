@@ -13,3 +13,6 @@ next-env.d.ts
 .DS_Store
 
 /amplify.local.json
+
+evals/handwriting/photos/*
+!evals/handwriting/photos/.gitkeep
