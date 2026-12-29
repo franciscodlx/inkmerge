@@ -1,13 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
-
-const axe = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);
-};
-
-const status = (page: Page, text: string | RegExp) =>
-  expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
+import { expect, test } from '@playwright/test';
+import { axe, status } from './helpers';
 
 test('ink and office edits both survive, and the one conflict waits for a person', async ({ page }) => {
   await page.goto('/');
@@ -16,7 +8,7 @@ test('ink and office edits both survive, and the one conflict waits for a person
   await page.getByRole('button', { name: 'Make two office changes' }).click();
   await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
 
-  await expect(page.getByRole('heading', { name: '4. Merge the ink' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: '3. Merge the ink' })).toBeFocused();
   await expect(page.getByText('The pen left 5 marks.')).toBeVisible();
   await expect(page.getByText('It is now “No nuts, no dairy”.')).toBeVisible();
 
@@ -84,4 +76,31 @@ test('nothing leaves the device', async ({ page }) => {
   await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
   await expect(page.getByText('The pen left 5 marks.')).toBeVisible();
   expect(foreign).toEqual([]);
+});
+
+test('the demo survives a reload and can start over', async ({ page }) => {
+  await page.goto('/');
+  const note = page.getByLabel('Note for the next visit, Ruth Abbott');
+  await note.fill('Ring once');
+  await note.press('Tab');
+  await status(page, 'Saved.');
+  await page.reload();
+  await expect(note).toHaveValue('Ring once');
+  await page.getByRole('button', { name: 'Start the demo over' }).click();
+  await expect(note).toHaveValue('Ring twice');
+});
+
+test('a choice made before the record changed again has to be made again', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await page.getByRole('button', { name: 'Make two office changes' }).click();
+  await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
+  await page.getByLabel('Note for the next visit: what does it say?').fill('Knock on the window');
+  await page.getByRole('radio', { name: 'Knock on the window' }).check();
+  const note = page.getByLabel('Note for the next visit, Ines Carvalho');
+  await note.fill('Key is under the mat');
+  await note.press('Tab');
+  await status(page, 'Choose a side for 1 conflict');
+  await expect(page.getByRole('radio', { name: 'Knock on the window' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Merge into the records' })).toBeDisabled();
 });

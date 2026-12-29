@@ -5,8 +5,8 @@ Submissions close January 15, 2027, 11:59 p.m. PT. Each iteration ends with `pnp
 | #   | Iteration                                                                               | Status |
 | --- | --------------------------------------------------------------------------------------- | ------ |
 | 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done   |
-| 2   | Amplify backend: tables, row-level security, sign-in, a private demo space per visitor  | Next   |
-| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               |        |
+| 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done   |
+| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Next   |
 | 4   | Preview deploy, then production. Homelab check and alerts. CI                           |        |
 | 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence |        |
 | 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |        |

@@ -13,5 +13,7 @@ What the skill has changed so far:
 - We learned that the Basic plan pauses idle backends, which shaped [ADR 4](../adr/0004-amplify-and-homelab.md).
 - Security headers are set in `next.config.ts`, because `amplify.jsonc` has no setting for them.
 - Next.js is above 16.2, the version its Amplify adapter supports without warnings.
+- The skill scaffolded the backend (`local init --type fullstack`) and shaped its migration: policies per team through a `private` helper, explicit grants, and policies tested as real users instead of through SQL.
+- It led us to the Managed Sign-in Page, and to keep the browser tests' address out of production's trusted origins.
 
-Still to add: a screenshot of the skill loading, and its use for the backend and the deploy.
+Still to add: a screenshot of the skill loading, and its use for the deploy.

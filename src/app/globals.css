@@ -232,6 +232,112 @@ input[type='radio'] {
   padding: 0;
 }
 
+/* The heading of the form. White: a copy in this browser. Pink, like the record ply: the team's live records. */
+.account {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-block-end: 2rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--printed);
+}
+
+.account-team {
+  background: var(--record);
+}
+
+.account + section {
+  border-block-start: 0;
+}
+
+.account p,
+.account .actions {
+  margin: 0;
+}
+
+.account-row,
+.account form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  inline-size: 100%;
+}
+
+.account-row > :first-child {
+  flex: 1 1 16rem;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.account form label {
+  flex: 0 1 28rem;
+}
+
+.account form p {
+  flex-basis: 100%;
+}
+
+.account form label,
+.pick {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 700;
+}
+
+.account > button {
+  justify-self: end;
+}
+
+.invite {
+  inline-size: 100%;
+}
+
+.invite .actions {
+  margin-block-start: 0.25rem;
+}
+
+.invite input {
+  flex: 1 1 16rem;
+}
+
+@media (width < 40rem) {
+  .account button {
+    inline-size: 100%;
+  }
+
+  .account form label {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .account {
+    transition: background-color 200ms ease;
+  }
+}
+
+select {
+  inline-size: min(100%, 28rem);
+  min-block-size: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid #5b6472;
+  border-radius: 0.25rem;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+}
+
+.notice {
+  color: #9b1c31;
+  font-weight: 700;
+}
+
+.notice:empty {
+  display: none;
+}
+
 /* Records */
 .table-wrapper {
   container-type: inline-size;

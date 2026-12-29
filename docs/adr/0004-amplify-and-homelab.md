@@ -1,6 +1,6 @@
 # 4. Run on Amplify; use the homelab only to watch it
 
-Status: proposed, to confirm in iteration 2
+Status: accepted, 2026-12-29. The deployment itself is iteration 4
 
 ## Context
 

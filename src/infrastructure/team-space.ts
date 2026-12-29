@@ -1,0 +1,107 @@
+import type { Space } from '@/application/ports';
+import type { MovedCell } from '@/domain/cell-write';
+import type { Table } from '@/domain/sheet';
+import type { Backend } from './backend';
+import { cellValueOf, parseColumns, parseRow, parseSheet } from './sheet-json';
+
+export interface Team {
+  readonly id: string;
+  readonly name: string;
+  readonly inviteCode: string;
+  readonly roundId: string;
+}
+
+/** Row-level security already limits this to the teams of whoever is signed in. */
+export const listTeams = async (backend: Backend): Promise<readonly Team[]> => {
+  const { data, error } = await backend
+    .from('teams')
+    .select('id, name, invite_code, rounds(id)')
+    .order('created_at');
+  if (error) throw new BackendError(error);
+  return data.flatMap((team) => {
+    const round = team.rounds[0];
+    return round ? [{ id: team.id, name: team.name, inviteCode: team.invite_code, roundId: round.id }] : [];
+  });
+};
+
+/** Starts a team with a round to work on. Returns the team's id. */
+export const createTeam = async (backend: Backend, name: string, round: Table): Promise<string> => {
+  const { data, error } = await backend.rpc('create_team', {
+    team_name: name,
+    round_title: round.title,
+    round_columns: toJson(round.columns),
+    round_rows: toJson(round.rows),
+  });
+  if (error) throw new BackendError(error);
+  return data;
+};
+
+/** Returns null when no team has this invitation. */
+export const joinTeam = async (backend: Backend, inviteCode: string): Promise<string | null> => {
+  const { data, error } = await backend.rpc('join_team', { code: inviteCode });
+  if (error) throw new BackendError(error);
+  return data;
+};
+
+/** A team's shared records and printed pages. */
+export const teamSpace = (backend: Backend, team: Team): Space => ({
+  id: team.id,
+  records: {
+    async load() {
+      const { data, error } = await backend
+        .from('rounds')
+        .select('title, columns, records(id, cells)')
+        .eq('id', team.roundId)
+        .order('position', { referencedTable: 'records' })
+        .single();
+      if (error) throw new BackendError(error);
+      return { title: data.title, columns: parseColumns(data.columns), rows: data.records.map(parseRow) };
+    },
+    async write(writes) {
+      if (writes.length === 0) return [];
+      const { data, error } = await backend.rpc('write_cells', {
+        target_round: team.roundId,
+        writes: toJson(writes),
+      });
+      if (error) throw new BackendError(error);
+      return data.map((cell): MovedCell => ({
+        rowId: cell.row_id,
+        columnKey: cell.column_key,
+        current: cell.current_value === null ? null : cellValueOf(cell.current_value),
+      }));
+    },
+  },
+  sheets: {
+    async find(id) {
+      const { data, error } = await backend.from('sheets').select('printed').eq('id', id).maybeSingle();
+      if (error) throw new BackendError(error);
+      return data ? parseSheet(data.printed) : null;
+    },
+    async save(sheet) {
+      const { error } = await backend.from('sheets').insert({
+        id: sheet.id,
+        round_id: team.roundId,
+        team_id: team.id,
+        printed_at: sheet.printedAt,
+        printed: toJson(sheet),
+      });
+      if (error) throw new BackendError(error);
+    },
+  },
+});
+
+export class BackendError extends Error {
+  readonly code: string;
+  readonly hint: string | null;
+  constructor({ message, code, hint }: { message: string; code: string; hint?: string | null }) {
+    super(message);
+    this.name = 'BackendError';
+    this.code = code;
+    this.hint = hint ?? null;
+  }
+}
+
+type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+/** The generated types want mutable, index-signed JSON; the domain's types are readonly. Same bytes. */
+const toJson = (value: unknown): Json => value as Json;

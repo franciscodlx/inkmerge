@@ -19,6 +19,7 @@ export default tseslint.config(
       '.amplify/**',
       'node_modules/**',
       'next-env.d.ts',
+      'src/infrastructure/database.types.ts',
       'playwright-report/**',
       'test-results/**',
     ],

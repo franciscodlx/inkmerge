@@ -1,0 +1,53 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createClient } from '@aws-amplifygen3/backend-client-js';
+import type { Backend } from '@/infrastructure/backend';
+import type { Database } from '@/infrastructure/database.types';
+import { LOCAL_KEY, localEndpoint } from './local-endpoint';
+
+/** The local stack only: these helpers create people and teams, and remove exactly those afterwards. */
+export const requireEndpoint = (): string => {
+  const endpoint = localEndpoint();
+  if (!endpoint) throw new Error('Start the local backend first: aws amplifygen3 local run');
+  return endpoint;
+};
+
+const run = randomUUID().slice(0, 8);
+const emails: string[] = [];
+
+export const teamName = (name: string): string => `test-${run} ${name}`;
+export const newPerson = (tag: string) => {
+  const person = {
+    email: `test-${run}-${tag}-${emails.length}@example.com`,
+    password: randomBytes(12).toString('hex'),
+  };
+  emails.push(person.email);
+  return person;
+};
+
+export const visitor = (): Backend => createClient<Database>(requireEndpoint(), LOCAL_KEY);
+
+/** In Node every client keeps its own session, so each one is a different person. */
+export const signedIn = async (tag: string): Promise<Backend> => {
+  const client = visitor();
+  const { email, password } = newPerson(tag);
+  const up = await client.auth.signUp.email({ email, password, name: tag });
+  if (up.error) throw new Error(up.error.message);
+  const session = await client.auth.signIn.email({ email, password });
+  if (session.error) throw new Error(session.error.message);
+  return client;
+};
+
+const amplify = (...args: string[]) =>
+  execFileSync('aws', ['amplifygen3', 'local', ...args], { stdio: 'pipe' });
+
+export const cleanUp = (): void => {
+  amplify('db', 'query', `delete from public.teams where name like 'test-${run} %'`);
+  for (const email of emails.splice(0)) {
+    try {
+      amplify('backend', 'user', 'delete', '--email', email, '--yes');
+    } catch {
+      // The person never finished signing up, so there is nobody to remove.
+    }
+  }
+};

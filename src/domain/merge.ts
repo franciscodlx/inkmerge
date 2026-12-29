@@ -1,3 +1,4 @@
+import { type CellWrite } from './cell-write';
 import { type CellValue, cellOf, isPenColumn, type Row, sameValue, type Sheet, type Table } from './sheet';
 
 /** One answer the pen left on the page. Cells nobody wrote on are simply absent. */
@@ -13,7 +14,7 @@ interface CellMerge extends PenMark {
 
 export type MergeItem =
   /** Nobody touched the cell since it was printed: the pen wins without asking. */
-  | (CellMerge & { readonly outcome: 'apply' })
+  | (CellMerge & { readonly outcome: 'apply'; readonly current: CellValue })
   /** The record already says this, for example because the same page was photographed twice. */
   | (CellMerge & { readonly outcome: 'already' })
   /** The record and the pen both moved away from what was printed, in different directions. */
@@ -55,7 +56,7 @@ export const planMerge = (sheet: Sheet, marks: readonly PenMark[], current: Tabl
     if (!row) return { ...cell, outcome: 'row-gone' };
     const now = cellOf(row, column);
     if (sameValue(now, mark.value)) return { ...cell, outcome: 'already' };
-    if (sameValue(now, cell.printed)) return { ...cell, outcome: 'apply' };
+    if (sameValue(now, cell.printed)) return { ...cell, outcome: 'apply', current: now };
     return { ...cell, outcome: 'conflict', current: now };
   });
 
@@ -87,23 +88,16 @@ export const cellId = (cell: Pick<PenMark, 'rowId' | 'columnKey'>): string =>
 export const openConflicts = (plan: MergePlan, choices: ReadonlyMap<string, Choice>): readonly MergeItem[] =>
   plan.items.filter((item) => item.outcome === 'conflict' && !choices.has(cellId(item)));
 
-/** Returns a new table; rows and cells the pen did not touch are kept exactly as they are now. */
-export const applyMerge = (current: Table, plan: MergePlan, choices: ReadonlyMap<string, Choice>): Table => {
+/** What the merge changes. Each write names the value it was decided against, so a later edit is never lost. */
+export const writesOf = (plan: MergePlan, choices: ReadonlyMap<string, Choice>): readonly CellWrite[] => {
   if (openConflicts(plan, choices).length > 0) throw new Error('Settle every conflict before merging');
-  const writes = new Map<string, Record<string, CellValue>>();
-  for (const item of plan.items) {
+  return plan.items.flatMap((item) => {
     const penWins =
       item.outcome === 'apply' || (item.outcome === 'conflict' && choices.get(cellId(item)) === 'pen');
-    if (!penWins) continue;
-    writes.set(item.rowId, { ...writes.get(item.rowId), [item.columnKey]: item.value });
-  }
-  return {
-    ...current,
-    rows: current.rows.map((row) => {
-      const changes = writes.get(row.id);
-      return changes ? { ...row, cells: { ...row.cells, ...changes } } : row;
-    }),
-  };
+    return penWins
+      ? [{ rowId: item.rowId, columnKey: item.columnKey, expected: item.current, value: item.value }]
+      : [];
+  });
 };
 
 const byId = (rows: readonly Row[]): ReadonlyMap<string, Row> => new Map(rows.map((row) => [row.id, row]));

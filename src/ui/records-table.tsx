@@ -1,8 +1,10 @@
-import { type CellValue, cellOf, type Table } from '@/domain/sheet';
+import { useState } from 'react';
+import type { CellWrite } from '@/domain/cell-write';
+import { cellOf, type Table } from '@/domain/sheet';
 
 interface Props {
   readonly table: Table;
-  readonly onEdit: (rowId: string, columnKey: string, value: CellValue) => void;
+  readonly onEdit: (write: CellWrite) => void;
 }
 
 export const RecordsTable = ({ table, onEdit }: Props) => (
@@ -39,15 +41,22 @@ export const RecordsTable = ({ table, onEdit }: Props) => (
                         type="checkbox"
                         aria-label={label}
                         checked={value}
-                        onChange={(event) => onEdit(row.id, column.key, event.target.checked)}
+                        onChange={(event) =>
+                          onEdit({
+                            rowId: row.id,
+                            columnKey: column.key,
+                            expected: value,
+                            value: event.target.checked,
+                          })
+                        }
                       />
                     ) : (
-                      <input
-                        type="text"
-                        aria-label={label}
+                      <TextCell
+                        label={label}
                         value={value}
-                        autoComplete="off"
-                        onChange={(event) => onEdit(row.id, column.key, event.target.value)}
+                        onSave={(expected, next) =>
+                          onEdit({ rowId: row.id, columnKey: column.key, expected, value: next })
+                        }
                       />
                     )}
                   </td>
@@ -60,3 +69,32 @@ export const RecordsTable = ({ table, onEdit }: Props) => (
     </table>
   </div>
 );
+
+interface TextCellProps {
+  readonly label: string;
+  readonly value: string;
+  readonly onSave: (expected: string, next: string) => void;
+}
+
+/** Saves when the person leaves the field. It remembers what the field said when they started typing. */
+const TextCell = ({ label, value, onSave }: TextCellProps) => {
+  const [draft, setDraft] = useState<{ readonly from: string; readonly text: string } | null>(null);
+  const save = (): void => {
+    if (draft && draft.text !== draft.from) onSave(draft.from, draft.text);
+    setDraft(null);
+  };
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      value={draft?.text ?? value}
+      autoComplete="off"
+      maxLength={500}
+      onChange={(event) => setDraft({ from: draft?.from ?? value, text: event.target.value })}
+      onBlur={save}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') save();
+      }}
+    />
+  );
+};

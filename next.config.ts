@@ -1,14 +1,16 @@
 import type { NextConfig } from 'next';
 
 const dev = process.env.NODE_ENV === 'development';
+/** Set by `aws amplifygen3 local run` and by every deployment. Without it, only the demo is offered. */
+const backendUrl = process.env.AMPLIFY_BACKEND_URL;
 
-/** Photos are read on the device: nothing here needs to reach another origin. */
+/** Photos are read on the device. The only other origin a page may reach is the team's own backend. */
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  `connect-src 'self'${dev ? ' ws:' : ''}`,
+  `connect-src 'self'${backendUrl ? ` ${new URL(backendUrl).origin}` : ''}${dev ? ' ws:' : ''}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -17,6 +19,11 @@ const csp = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Public values: the publishable key only identifies the app, and row-level security guards the data.
+  env: {
+    AMPLIFY_BACKEND_URL: backendUrl,
+    AMPLIFY_BACKEND_PUBLISHABLE_KEY: process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY,
+  },
   headers: () =>
     Promise.resolve([
       {

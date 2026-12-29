@@ -1,14 +1,15 @@
 'use client';
 import { useId, useState } from 'react';
 import type { InkedCell } from '@/application/scan-sheet';
+import type { CellWrite } from '@/domain/cell-write';
 import {
-  applyMerge,
   cellId,
   type Choice,
   type MergeItem,
   openConflicts,
   type PenMark,
   planMerge,
+  writesOf,
 } from '@/domain/merge';
 import { type CellValue, cellOf, type Sheet, type Table, tidy } from '@/domain/sheet';
 import { Crop } from './crop';
@@ -18,14 +19,21 @@ interface Props {
   readonly sheet: Sheet;
   readonly inked: readonly InkedCell[];
   readonly current: Table;
-  readonly onMerge: (table: Table, written: number) => void;
+  readonly busy: boolean;
+  readonly onMerge: (writes: readonly CellWrite[]) => void;
+}
+
+interface Decision {
+  readonly choice: Choice;
+  readonly pen: CellValue;
+  readonly record: CellValue;
 }
 
 const idOf = (cell: InkedCell): string => cellId({ rowId: cell.rowId, columnKey: cell.column.key });
 const show = (value: CellValue): string =>
   value === true ? 'Ticked' : value === false ? 'Empty box' : value || 'Nothing';
 
-export const Review = ({ sheet, inked, current, onMerge }: Props) => {
+export const Review = ({ sheet, inked, current, busy, onMerge }: Props) => {
   // A clear tick is read as a tick. Handwriting and faint marks wait for a person.
   const [readings, setReadings] = useState<ReadonlyMap<string, CellValue>>(
     () =>
@@ -33,7 +41,7 @@ export const Review = ({ sheet, inked, current, onMerge }: Props) => {
         inked.map((cell) => [idOf(cell), cell.column.kind === 'check' ? cell.verdict === 'marked' : '']),
       ),
   );
-  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
+  const [decisions, setDecisions] = useState<ReadonlyMap<string, Decision>>(new Map());
 
   const marks = inked.flatMap((cell): PenMark[] => {
     const value = readings.get(idOf(cell)) ?? '';
@@ -42,12 +50,18 @@ export const Review = ({ sheet, inked, current, onMerge }: Props) => {
   });
   const plan = planMerge(sheet, marks, current);
   const items = new Map(plan.items.map((item) => [cellId(item), item]));
+  // A choice was made between two values. If either one changed since, the person has to look again.
+  const choices = new Map(
+    [...decisions].flatMap(([id, { choice, pen, record }]) => {
+      const item = items.get(id);
+      return item?.outcome === 'conflict' && item.value === pen && item.current === record
+        ? [[id, choice] as const]
+        : [];
+    }),
+  );
   const waiting = openConflicts(plan, choices).length;
   const unread = inked.filter((cell) => cell.column.kind === 'text' && !readings.get(idOf(cell))).length;
-  const written = plan.items.filter(
-    (item) =>
-      item.outcome === 'apply' || (item.outcome === 'conflict' && choices.get(cellId(item)) === 'pen'),
-  ).length;
+  const writes = waiting === 0 ? writesOf(plan, choices) : [];
 
   const rows = sheet.table.rows.filter((row) => inked.some((cell) => cell.rowId === row.id));
   const first = sheet.table.columns[0];
@@ -89,7 +103,13 @@ export const Review = ({ sheet, inked, current, onMerge }: Props) => {
                       item={items.get(id)}
                       choice={choices.get(id)}
                       onRead={(value) => setReadings(new Map(readings).set(id, value))}
-                      onChoose={(choice) => setChoices(new Map(choices).set(id, choice))}
+                      onChoose={(choice) => {
+                        const item = items.get(id);
+                        if (item?.outcome !== 'conflict') return;
+                        setDecisions(
+                          new Map(decisions).set(id, { choice, pen: item.value, record: item.current }),
+                        );
+                      }}
                     />
                   );
                 })}
@@ -102,8 +122,8 @@ export const Review = ({ sheet, inked, current, onMerge }: Props) => {
           <button
             type="button"
             className="primary"
-            disabled={waiting > 0 || unread > 0}
-            onClick={() => onMerge(applyMerge(current, plan, choices), written)}
+            disabled={busy || waiting > 0 || unread > 0}
+            onClick={() => onMerge(writes)}
           >
             Merge into the records
           </button>
@@ -112,7 +132,7 @@ export const Review = ({ sheet, inked, current, onMerge }: Props) => {
               ? `Type what ${unread} handwritten ${unread === 1 ? 'note says' : 'notes say'} to continue.`
               : waiting > 0
                 ? `Choose a side for ${waiting} ${waiting === 1 ? 'conflict' : 'conflicts'} to continue.`
-                : `${written} ${written === 1 ? 'change' : 'changes'} ready.`}
+                : `${writes.length} ${writes.length === 1 ? 'change' : 'changes'} ready.`}
           </p>
         </div>
       )}

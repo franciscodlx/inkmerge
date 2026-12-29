@@ -1,0 +1,29 @@
+{
+  "name": "inkmerge",
+  "env": {
+    // Production trusts only its own address, not the browser tests' one below.
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "Inkmerge",
+          "emailAndPassword": { "enabled": true, "minPasswordLength": 10 },
+          "platform": { "hostedUi": { "enabled": true } },
+        },
+      },
+    },
+    "preview": {},
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm exec adapter-nextjs",
+    "output_directory": ".amplify",
+  },
+  "backend": {
+    "auth": {
+      "appName": "Inkmerge",
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 10 },
+      "platform": { "hostedUi": { "enabled": true } },
+      "trustedOrigins": ["http://localhost:7319"],
+    },
+  },
+}

@@ -1,5 +1,5 @@
+import { FrontDesk } from '@/ui/front-desk';
 import { Plies } from '@/ui/plies';
-import { Workspace } from '@/ui/workspace';
 
 export default function Home() {
   return (
@@ -21,7 +21,7 @@ export default function Home() {
           ]}
         />
       </header>
-      <Workspace />
+      <FrontDesk />
     </main>
   );
 }

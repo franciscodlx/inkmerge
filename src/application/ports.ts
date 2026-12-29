@@ -1,5 +1,6 @@
 import type { Point } from '@/domain/geometry';
-import type { Sheet } from '@/domain/sheet';
+import type { CellWrite, MovedCell } from '@/domain/cell-write';
+import type { Sheet, Table } from '@/domain/sheet';
 
 export interface Photo {
   readonly width: number;
@@ -21,4 +22,17 @@ export interface CodeReader {
 export interface SheetStore {
   find(id: string): Promise<Sheet | null>;
   save(sheet: Sheet): Promise<void>;
+}
+
+export interface RecordBook {
+  load(): Promise<Table>;
+  /** All or nothing. Cells that no longer hold what a write expected come back, and nothing is written. */
+  write(writes: readonly CellWrite[]): Promise<readonly MovedCell[]>;
+}
+
+/** Where a person works: the demo in their browser, or their team's shared records. */
+export interface Space {
+  readonly id: string;
+  readonly records: RecordBook;
+  readonly sheets: SheetStore;
 }

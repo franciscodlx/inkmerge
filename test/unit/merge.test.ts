@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { applyMerge, cellId, type Choice, type PenMark, planMerge } from '@/domain/merge';
+import { applyWrites } from '@/domain/cell-write';
+import { cellId, type Choice, type MergePlan, type PenMark, planMerge, writesOf } from '@/domain/merge';
 import { mealRoute } from '@/domain/meal-route';
 import { type CellValue, printSheet, type Table } from '@/domain/sheet';
 
@@ -53,7 +54,10 @@ describe('planMerge', () => {
   });
 });
 
-describe('applyMerge', () => {
+const applyMerge = (now: Table, plan: MergePlan, choices: ReadonlyMap<string, Choice>): Table =>
+  applyWrites(now, writesOf(plan, choices)).table;
+
+describe('merging', () => {
   it('waits until every conflict is settled', () => {
     const now = edit(mealRoute, 'r3', { note: 'Other' });
     const plan = planMerge(sheet, [mark('r3', 'note', 'Mine')], now);
