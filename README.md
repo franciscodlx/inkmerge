@@ -58,6 +58,8 @@ No printer? Press **Fill in an example and read it**, or draw on the page on scr
 
 ESLint enforces the direction of these layers. Decisions are in [`docs/adr`](docs/adr).
 
+`ops` holds the uptime check that runs from a homelab and from GitHub Actions ([ADR 8](docs/adr/0008-watch-with-a-real-query.md)), and the script that starts the Amplify backend in CI.
+
 ## Limits today
 
 - Handwritten notes are typed by the reviewer from their picture. With `BEDROCK_REGION` and `BEDROCK_MODEL_ID` set at build time, signed-in teams can ask Amazon Bedrock for a suggestion, which a person still confirms ([ADR 5](docs/adr/0005-ai-only-for-handwriting.md)). Its accuracy on real handwriting is [not measured yet](evals/handwriting/README.md).

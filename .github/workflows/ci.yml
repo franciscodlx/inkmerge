@@ -1,0 +1,41 @@
+# Stub: the logic lives in franciscodlx/ci-projects.
+# Quality (types, lint with layer boundaries, format, unit and integration tests, shell scripts), then
+# the real local Amplify backend: who can see and change what, and two people in two browsers.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      node-version-file: .nvmrc
+      commands: |
+        pnpm check
+        shellcheck ops/*.sh
+
+  backend:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      node-version-file: .nvmrc
+      commands: |
+        ops/ci-backend.sh
+        pnpm test:backend
+        pnpm exec playwright install --with-deps chromium
+        CI=true pnpm e2e
+
+  secrets:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: franciscodlx/ci-projects/.github/workflows/secret-scan.yml@v1

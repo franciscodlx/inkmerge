@@ -163,6 +163,7 @@ export type Database = {
         Returns: string;
       };
       join_team: { Args: { code: string }; Returns: string };
+      pulse: { Args: never; Returns: string };
       take_reading: { Args: never; Returns: boolean };
       write_cells: {
         Args: { target_round: string; writes: Json };

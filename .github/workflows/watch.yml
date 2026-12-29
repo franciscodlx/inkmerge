@@ -1,0 +1,18 @@
+# A second pair of eyes, in case the homelab is the one that is down. GitHub emails the owner on failure.
+name: Watch
+
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: ops/watch.sh https://preview-4hns--inkmerge.amplify.app

@@ -7,7 +7,7 @@ Submissions close January 15, 2027, 11:59 p.m. PT. Each iteration ends with `pnp
 | 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done                                                                    |
 | 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done                                                                    |
 | 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Built. Waits for Bedrock access on the account and for real handwriting |
-| 4   | Preview deploy (done 2026-12-29), then production. Homelab check and alerts. CI         | Next                                                                    |
+| 4   | Preview deploy, CI with the real backend, uptime checks. Production waits for the owner | Preview and checks done. CI waits for its first run                     |
 | 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence |                                                                         |
 | 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |                                                                         |
 | 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |                                                                         |

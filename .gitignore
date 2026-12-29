@@ -16,3 +16,4 @@ next-env.d.ts
 
 evals/handwriting/photos/*
 !evals/handwriting/photos/.gitkeep
+local-backend.log
