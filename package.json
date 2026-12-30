@@ -22,6 +22,7 @@
     "test:backend": "vitest run --project backend",
     "e2e": "playwright test",
     "eval:pages": "tsx evals/handwriting/print.ts",
+    "eval:paper": "tsx evals/paper/run.ts",
     "eval:handwriting": "tsx --env-file-if-exists=.env.local evals/handwriting/run.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },

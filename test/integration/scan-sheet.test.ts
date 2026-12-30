@@ -96,6 +96,11 @@ describe('reading a photographed page', () => {
       },
     ],
     ['on a page that bulges 3 mm in the middle', { ...straight, bulgeMm: 3 }],
+    ['on a page that bulges 4 mm in the middle', { ...straight, bulgeMm: 4 }],
+    ['with the hard shadow of a hand across it', { ...straight, shadow: 0.4, blur: 0.6 }],
+    ['with one side almost dark', { ...straight, shade: 0.3 }],
+    ['written in orange highlighter', { ...straight, pen: { color: '#ffb84d', widthMm: 3 } }],
+    ['printed by a tired cartridge', { ...straight, toner: 0.6 }],
   ])('finds exactly the cells with ink, %s', async (_, shot) => {
     expect(inkedIn(await scan(shot))).toEqual(expected);
   });
@@ -103,6 +108,10 @@ describe('reading a photographed page', () => {
   it('finds nothing on a page nobody wrote on, not even the box printed ticked', async () => {
     expect(inkedIn(await scan({ ...straight, noise: 12, shade: 0.5 }, storeOf(sheet), []))).toEqual([]);
   });
+});
+
+it('does not take a shadow for writing on an empty page', async () => {
+  expect(inkedIn(await scan({ ...straight, shadow: 0.3, blur: 0.6 }, storeOf(sheet), []))).toEqual([]);
 });
 
 describe('refusing to guess', () => {

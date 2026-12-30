@@ -8,7 +8,7 @@ Pages carry names, addresses and diets. Server-side reading would send all of it
 
 ## Decision
 
-Find codes (ZXing in WebAssembly), straighten the page and detect ink in the browser. Ink is measured as area darker than the paper around it. Between "clearly blank" and "clearly marked" there is an "unsure" band that a person settles.
+Find codes (ZXing in WebAssembly), straighten the page and detect ink in the browser. Ink is measured as area darker than the paper right around it ([ADR 9](0009-compare-with-the-paper-around.md)). Between "clearly blank" and "clearly marked" there is an "unsure" band that a person settles.
 
 ## Consequences
 

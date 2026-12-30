@@ -16,6 +16,13 @@ export interface Shot {
   readonly blur?: number;
   /** Bends the page: millimetres of sideways bulge halfway down. */
   readonly bulgeMm?: number;
+  /** A hand or phone between the lamp and the page: light left inside a hard-edged diagonal band. */
+  readonly shadow?: number;
+  /** Quality of the JPEG the phone saved, from 1 to 100. */
+  readonly jpeg?: number;
+  /** How black the printer prints, from 0 to 1. A tired cartridge is about 0.5. */
+  readonly toner?: number;
+  readonly pen?: { readonly color: string; readonly widthMm: number };
 }
 
 const SCALE = 10;
@@ -25,12 +32,18 @@ export const photograph = async (svg: string, strokes: readonly Stroke[], shot: 
   const ink = strokes
     .map((points) => `<polyline points="${points.map(({ x, y }) => `${x},${y}`).join(' ')}"/>`)
     .join('');
-  const written = svg.replace(
-    '</svg>',
-    `<g fill="none" stroke="#1f3fa8" stroke-width=".6" stroke-linecap="round">${ink}</g></svg>`,
-  );
-  const page = await sharp(Buffer.from(written), { density: 25.4 * SCALE })
-    .resize(Math.round(PAGE.width * SCALE), Math.round(PAGE.height * SCALE), { fit: 'fill' })
+  const pen = shot.pen ?? { color: '#1f3fa8', widthMm: 0.6 };
+  const size = [Math.round(PAGE.width * SCALE), Math.round(PAGE.height * SCALE)] as const;
+  const toner = shot.toner ?? 1;
+  const written = `<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="0 0 ${PAGE.width} ${PAGE.height}"><g fill="none" stroke="${pen.color}" stroke-width="${pen.widthMm}" stroke-linecap="round" stroke-linejoin="round">${ink}</g></svg>`;
+  const printed = await sharp(Buffer.from(svg), { density: 25.4 * SCALE })
+    .resize(...size, { fit: 'fill' })
+    .removeAlpha()
+    .linear(toner, 255 * (1 - toner))
+    .png()
+    .toBuffer();
+  const page = await sharp(printed)
+    .composite([{ input: Buffer.from(written), blend: 'multiply' }])
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -46,7 +59,9 @@ export const photograph = async (svg: string, strokes: readonly Stroke[], shot: 
       const bulge = (shot.bulgeMm ?? 0) * SCALE * Math.sin((Math.PI * at.y) / h);
       const [px, py] = [Math.round(at.x + bulge), Math.round(at.y)];
       const inside = px >= 0 && py >= 0 && px < w && py < h;
-      const light = 1 - (1 - (shot.shade ?? 1)) * (x / shot.width);
+      const across = (x + y * 0.6) / shot.width;
+      const shadow = across > 0.55 && across < 1.05 ? (shot.shadow ?? 1) : 1;
+      const light = (1 - (1 - (shot.shade ?? 1)) * (x / shot.width)) * shadow;
       for (let c = 0; c < 3; c++) {
         const base = inside ? page.data[(py * w + px) * 3 + c]! : 96;
         const value = base * light + (random() - 0.5) * 2 * (shot.noise ?? 0);
@@ -56,6 +71,7 @@ export const photograph = async (svg: string, strokes: readonly Stroke[], shot: 
   }
   let image = sharp(out, { raw: { width: shot.width, height: shot.height, channels: 3 } });
   if (shot.blur) image = image.blur(shot.blur);
+  if (shot.jpeg) image = sharp(await image.jpeg({ quality: shot.jpeg }).toBuffer());
   const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { width: info.width, height: info.height, data: new Uint8ClampedArray(data) };
 };

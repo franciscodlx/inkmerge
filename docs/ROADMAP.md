@@ -2,16 +2,16 @@
 
 Submissions close January 15, 2027, 11:59 p.m. PT. Each iteration ends with `pnpm check` and `pnpm e2e` passing.
 
-| #   | Iteration                                                                               | Status                                                                  |
-| --- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done                                                                    |
-| 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done                                                                    |
-| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Built. Waits for Bedrock access on the account and for real handwriting |
-| 4   | Preview deploy, CI with the real backend, uptime checks. Production waits for the owner | Preview and checks done. CI waits for its first run                     |
-| 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence |                                                                         |
-| 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |                                                                         |
-| 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |                                                                         |
-| 8   | Submission: article, video under 3 minutes, measured costs, final accessibility pass    |                                                                         |
+| #   | Iteration                                                                               | Status                                                                           |
+| --- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1   | Print, read a photo, three-way merge, review. Works in one browser                      | Done                                                                             |
+| 2   | Amplify backend: tables, row-level security, sign-in, teams. The demo needs no account  | Done                                                                             |
+| 3   | Bedrock reads handwritten notes, with a daily limit and an evaluation set               | Built. Waits for Bedrock access on the account and for real handwriting          |
+| 4   | Preview deploy, CI with the real backend, uptime checks. Production waits for the owner | Preview and checks done. CI waits for its first run                              |
+| 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence | Simulated photos done ([report](../evals/paper/REPORT.md)). Waits for real pages |
+| 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     |                                                                                  |
+| 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |                                                                                  |
+| 8   | Submission: article, video under 3 minutes, measured costs, final accessibility pass    |                                                                                  |
 
 ## Submission checklist
 

@@ -60,6 +60,7 @@ export const scanSheet = async (photo: Photo, codes: CodeReader, sheets: SheetSt
   if (!pageToPhoto || errorInMm(pageToPhoto, matches, found) > MAX_ERROR_MM) return { status: 'not-flat' };
 
   const gray = toGray(photo);
+  const darkest = toDarkest(photo);
   const rows = new Map(sheet.table.rows.map((row) => [row.id, row]));
   const shifts = new Map(layout.dots.map((dots) => [dots.rowId, rowShift(gray, pageToPhoto, dots)]));
   if ([...shifts.values()].includes(null)) return { status: 'not-flat' };
@@ -69,7 +70,7 @@ export const scanSheet = async (photo: Photo, codes: CodeReader, sheets: SheetSt
     // A box printed already ticked carries printer ink: there is nothing the pen can add.
     const shift = shifts.get(rowId);
     if (!penArea || !row || !shift || cellOf(row, column) === true) return [];
-    const verdict = judgeInk(inkArea(gray, pageToPhoto, shift(penArea)));
+    const verdict = judgeInk(inkArea(darkest, pageToPhoto, shift(penArea)));
     return verdict === 'blank'
       ? []
       : [
@@ -106,11 +107,22 @@ const errorInMm = (
 
 const MARKER_MM = layoutSheet({ title: '', columns: [], rows: [] }).markers.A.width;
 
+/** What a person would call grey: for the pictures people look at, and for the printed dots. */
 const toGray = ({ width, height, data }: Photo): GrayImage => {
   const pixels = new Uint8ClampedArray(width * height);
   for (let i = 0; i < pixels.length; i++) {
     const at = i * 4;
     pixels[i] = 0.299 * (data[at] ?? 0) + 0.587 * (data[at + 1] ?? 0) + 0.114 * (data[at + 2] ?? 0);
+  }
+  return { width, height, pixels };
+};
+
+/** The darkest of the three colours: orange or yellow ink is nearly as bright as paper in grey, but not in blue. */
+const toDarkest = ({ width, height, data }: Photo): GrayImage => {
+  const pixels = new Uint8ClampedArray(width * height);
+  for (let i = 0; i < pixels.length; i++) {
+    const at = i * 4;
+    pixels[i] = Math.min(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
   }
   return { width, height, pixels };
 };

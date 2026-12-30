@@ -1,4 +1,5 @@
 import { type Box, type Homography, inset, project } from './geometry';
+import { againstPaper } from './paper';
 
 export interface GrayImage {
   readonly width: number;
@@ -8,7 +9,9 @@ export interface GrayImage {
 
 export type InkVerdict = 'blank' | 'marked' | 'unsure';
 
-const PIXELS_PER_MM = 8;
+export const PIXELS_PER_MM = 8;
+/** Wider than a highlighter's stroke; anything wider is a shadow. */
+export const WIDEST_MARK_MM = 4;
 /** Stay clear of the printed frame: a slightly bent page moves it by up to about a millimetre. */
 const FRAME_CLEARANCE_MM = 1.1;
 /** A pixel is ink when it is this much darker than the paper around it, whatever the light. */
@@ -36,10 +39,17 @@ export const extract = (photo: GrayImage, pageToPhoto: Homography, box: Box): Gr
 
 /** Square millimetres of ink inside a box of the page. */
 export const inkArea = (photo: GrayImage, pageToPhoto: Homography, box: Box): number => {
-  const patch = extract(photo, pageToPhoto, inset(box, FRAME_CLEARANCE_MM));
-  const paper = percentile(patch.pixels, 0.85);
+  const inner = inset(box, FRAME_CLEARANCE_MM);
+  // Look a little further than the box, or a shadow that only clips its corner would pass for a mark.
+  const patch = extract(photo, pageToPhoto, inset(inner, -WIDEST_MARK_MM));
+  const tone = againstPaper(patch, WIDEST_MARK_MM * PIXELS_PER_MM);
+  const edge = WIDEST_MARK_MM * PIXELS_PER_MM;
   let dark = 0;
-  for (const value of patch.pixels) if (value < paper * INK_RATIO) dark++;
+  for (let y = edge; y < patch.height - edge; y++) {
+    for (let x = edge; x < patch.width - edge; x++) {
+      if ((tone[y * patch.width + x] ?? 1) < INK_RATIO) dark++;
+    }
+  }
   return dark / PIXELS_PER_MM ** 2;
 };
 
@@ -56,18 +66,4 @@ const sample = ({ width, height, pixels }: GrayImage, x: number, y: number): num
     (at(left, top) * (1 - fx) + at(left + 1, top) * fx) * (1 - fy) +
     (at(left, top + 1) * (1 - fx) + at(left + 1, top + 1) * fx) * fy
   );
-};
-
-const percentile = (values: ArrayLike<number>, share: number): number => {
-  const counts = new Uint32Array(256);
-  for (let i = 0; i < values.length; i++) {
-    const value = values[i] ?? 0;
-    counts[value] = (counts[value] ?? 0) + 1;
-  }
-  let left = Math.floor(values.length * share);
-  for (let value = 0; value < 256; value++) {
-    left -= counts[value] ?? 0;
-    if (left < 0) return value;
-  }
-  return 255;
 };
