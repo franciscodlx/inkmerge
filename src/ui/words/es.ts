@@ -16,6 +16,17 @@ export const es: Words = {
   sides: { printed: 'La hoja decía', pen: 'La pluma escribió', record: 'El registro dice ahora' },
   unreachable: 'No se pudo acceder a los registros. Revisa tu conexión e inténtalo de nuevo.',
 
+  lost: {
+    heading: 'Esta página no está aquí.',
+    lead: 'Puede que la dirección esté incompleta.',
+    home: 'Ir a Inkmerge',
+  },
+  failed: {
+    heading: 'Algo salió mal.',
+    lead: 'Lo que ya habías guardado sigue ahí.',
+    again: 'Intentar de nuevo',
+  },
+
   account: {
     label: 'Cuenta',
     checking: 'Revisando si ya iniciaste sesión. La demo de abajo está lista.',

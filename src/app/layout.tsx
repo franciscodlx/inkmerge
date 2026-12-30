@@ -5,9 +5,20 @@ import './globals.css';
 
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], variable: '--font' });
 
+const description =
+  'Print live records, write on them with a pen, photograph the page, and merge the ink back without losing what changed meanwhile.';
+
 export const metadata: Metadata = {
-  description:
-    'Print live records, write on them with a pen, photograph the page, and merge the ink back without losing what changed meanwhile.',
+  metadataBase: new URL('https://inkmerge.amplify.app'),
+  description,
+  openGraph: {
+    type: 'website',
+    siteName: 'Inkmerge',
+    title: 'Inkmerge: your clipboard is a branch',
+    description,
+    url: '/',
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }: { readonly children: ReactNode }) {

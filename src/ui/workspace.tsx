@@ -1,5 +1,5 @@
 'use client';
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { Photo, Space } from '@/application/ports';
 import { type ScanResult, scanSheet } from '@/application/scan-sheet';
 import { type CellWrite, putWrites } from '@/domain/cell-write';
@@ -49,6 +49,9 @@ interface Props {
 
 const UNREACHABLE: Say = (words) => words.unreachable;
 
+/** False in the page as the server sent it: there, a click would be lost without a word. */
+const neverChanges = () => () => undefined;
+
 export const Workspace = ({
   space,
   initial,
@@ -68,6 +71,11 @@ export const Workspace = ({
   const [onDesk, setOnDesk] = useState(0);
   /** Pages that were read and wait to be merged. The first one is on screen. */
   const [scans, setScans] = useState<readonly Scan[]>([]);
+  const awake = useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false,
+  );
   const [toPhone, setToPhone] = useState(false);
   const phonePanel = useId();
   const [busy, setBusy] = useState(false);
@@ -278,7 +286,7 @@ export const Workspace = ({
         {lists}
         <RecordsTable table={table} onEdit={(write) => void save([write], ({ records }) => records.saved)} />
         <div className="actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void issue()}>
+          <button type="button" className="primary" disabled={busy || !awake} onClick={() => void issue()}>
             {words.records.make(pages)}
           </button>
           {sheet && (

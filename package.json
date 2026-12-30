@@ -21,6 +21,7 @@
     "test": "vitest run --project unit",
     "test:backend": "vitest run --project backend",
     "e2e": "playwright test",
+    "pictures": "tsx scripts/pictures.ts",
     "eval:pages": "tsx evals/handwriting/print.ts",
     "eval:paper": "tsx evals/paper/run.ts",
     "eval:paper-pages": "tsx evals/paper/print.ts",

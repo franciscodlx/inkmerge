@@ -49,14 +49,20 @@ const choose = (language: Language): void => {
 
 const LanguageContext = createContext<Language>('en');
 
-export const LanguageProvider = ({ children }: { readonly children: ReactNode }) => {
+interface ProviderProps {
+  /** The name of the browser tab. */
+  readonly title?: Say;
+  readonly children: ReactNode;
+}
+
+export const LanguageProvider = ({ title = (words) => words.title, children }: ProviderProps) => {
   const language = useSyncExternalStore(subscribe, current, () => 'en' as const);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
   return (
     <LanguageContext value={language}>
-      <title>{WORDS[language].title}</title>
+      <title>{title(WORDS[language])}</title>
       {children}
     </LanguageContext>
   );

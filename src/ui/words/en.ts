@@ -15,6 +15,17 @@ export const en = {
   sides: { printed: 'The page said', pen: 'The pen wrote', record: 'The record says now' },
   unreachable: 'The records could not be reached. Check your connection and try again.',
 
+  lost: {
+    heading: 'This page is not here.',
+    lead: 'The address may be incomplete.',
+    home: 'Go to Inkmerge',
+  },
+  failed: {
+    heading: 'Something went wrong.',
+    lead: 'What you had already saved is still there.',
+    again: 'Try again',
+  },
+
   account: {
     label: 'Account',
     checking: 'Checking whether you are signed in. The demo below is ready.',
