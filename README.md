@@ -4,7 +4,7 @@
 
 **Try it: [inkmerge.amplify.app](https://inkmerge.amplify.app).** The demo needs no account.
 
-Built for the AWS _Amplify your Ideas_ competition. Status: iteration 7 of 8. See the [roadmap](docs/ROADMAP.md).
+Built for the AWS _Amplify your Ideas_ competition. Status: iteration 8 of 8, the submission. See the [roadmap](docs/ROADMAP.md).
 
 ## The problem
 

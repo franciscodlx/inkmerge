@@ -5,6 +5,7 @@
 # backend that goes unused for 7 days, and a visit does not wake it. ADR 0008.
 #   ALERT_URL    optional; receives a plain-text POST when the site goes down and when it comes back
 #   STATE_FILE   optional; remembers the last result, so an outage alerts once and not every hour
+#   PAGE_ONLY    optional; 1 leaves the database asleep. Ignored while the site is known to be down
 #   RETRY_SECONDS  wait between the three attempts (default 20)
 set -uo pipefail
 
@@ -14,6 +15,9 @@ state_file="${STATE_FILE:-}"
 body="$(mktemp)"
 trap 'rm -f "$body"' EXIT
 
+before=up
+[ -n "$state_file" ] && [ -f "$state_file" ] && before="$(cat "$state_file")"
+
 fetch() { curl -sS -m 25 -o "$body" -w '%{http_code}' "$1" 2>/dev/null; }
 
 problem() {
@@ -21,6 +25,8 @@ problem() {
   code="$(fetch "$site/")"
   [ "$code" = 200 ] || { echo "the page answers ${code}"; return; }
   grep -q 'Inkmerge' "$body" || { echo "the page is not Inkmerge"; return; }
+  # Only the full check may say that a database is back.
+  [ "${PAGE_ONLY:-}" = 1 ] && [ "$before" = up ] && return
   code="$(fetch "$site/api/health")"
   [ "$code" = 200 ] || { echo "the database check answers ${code}"; return; }
 }
@@ -34,9 +40,6 @@ done
 now=up
 [ -n "$found" ] && now=down
 echo "$(date -u +%FT%TZ) $now${found:+: $found}"
-
-before=up
-[ -n "$state_file" ] && [ -f "$state_file" ] && before="$(cat "$state_file")"
 
 alerted=true
 if [ -n "${ALERT_URL:-}" ] && [ "$now" != "$before" ]; then

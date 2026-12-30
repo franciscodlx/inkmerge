@@ -17,6 +17,8 @@ cat > ~/inkmerge-watch/run.sh <<'RUN'
 #!/usr/bin/env bash
 cd ~/inkmerge-watch
 set -a; . ./env; set +a
+# Every query keeps the database awake for 5 minutes, and the free plan counts them. ADR 0008.
+[ \$((10#\$(date -u +%H) % 6)) -eq 0 ] || export PAGE_ONLY=1
 STATE_FILE=state ./watch.sh '$site' >>log 2>&1
 tail -n 2000 log >log.new && mv log.new log
 RUN
