@@ -3,7 +3,7 @@ import { mealRoute } from '@/domain/meal-route';
 import { printSheet } from '@/domain/sheet';
 import { sheetIdFrom } from '@/domain/sheet-code';
 import type { Backend } from '@/infrastructure/backend';
-import { createTeam, joinTeam, listTeams, type Team, teamSpace } from '@/infrastructure/team-space';
+import { addList, createTeam, joinTeam, listTeams, type Team, teamSpace } from '@/infrastructure/team-space';
 import { spaceContract } from '../contract/record-book';
 import { cleanUp, signedIn, teamName, visitor } from './stack';
 
@@ -13,6 +13,7 @@ const startTeam = async (client: Backend, name: string): Promise<Team> => {
   const id = await createTeam(client, teamName(name), mealRoute);
   return (await listTeams(client)).find((team) => team.id === id)!;
 };
+const open = (client: Backend, team: Team) => teamSpace(client, team.id, team.lists[0]!.id);
 const newSheet = () =>
   printSheet(mealRoute, sheetIdFrom(crypto.getRandomValues(new Uint8Array(10))), new Date());
 const ring = (value: string) => [{ rowId: 'r1', columnKey: 'note', expected: 'Ring twice', value }];
@@ -20,7 +21,7 @@ const ring = (value: string) => [{ rowId: 'r1', columnKey: 'note', expected: 'Ri
 describe('a team’s shared records', () => {
   spaceContract(async () => {
     const client = await signedIn('contract');
-    return teamSpace(client, await startTeam(client, 'Contract'));
+    return open(client, await startTeam(client, 'Contract'));
   });
 });
 
@@ -36,15 +37,15 @@ describe('who can see and change what', () => {
 
   it('hides a team from people outside it', async () => {
     const sheet = newSheet();
-    await teamSpace(ana, team).sheets.save(sheet);
-    const outside = teamSpace(ben, team);
+    await open(ana, team).sheets.save([sheet]);
+    const outside = open(ben, team);
     expect(await listTeams(ben)).toEqual([]);
     expect(await outside.sheets.find(sheet.id)).toBeNull();
     await expect(outside.records.load()).rejects.toThrow();
     expect(await outside.records.write(ring('Hacked'))).toEqual([
       { rowId: 'r1', columnKey: 'note', current: null },
     ]);
-    await expect(outside.sheets.save(newSheet())).rejects.toThrow();
+    await expect(outside.sheets.save([newSheet()])).rejects.toThrow();
     for (const table of ['teams', 'team_members', 'rounds', 'records', 'sheets'] as const) {
       expect((await ben.from(table).select('*')).data).toEqual([]);
     }
@@ -64,15 +65,15 @@ describe('who can see and change what', () => {
     const self = await ben.from('team_members').insert({ team_id: team.id, user_id: data.session!.user.id });
     expect(self.error?.code).toBe('42501');
     const sheet = newSheet();
-    await teamSpace(ana, team).sheets.save(sheet);
+    await open(ana, team).sheets.save([sheet]);
     expect((await ana.from('sheets').update({ printed: {} }).eq('id', sheet.id)).error?.code).toBe('42501');
     expect((await ana.from('sheets').delete().eq('id', sheet.id)).error?.code).toBe('42501');
   });
 
   it('keeps a page inside the team that owns the round', async () => {
     const own = await startTeam(ben, 'South kitchen');
-    const mixed = teamSpace(ben, { ...own, roundId: team.roundId });
-    await expect(mixed.sheets.save(newSheet())).rejects.toMatchObject({ code: 'WRITE_CONFLICT' });
+    const mixed = teamSpace(ben, own.id, team.lists[0]!.id);
+    await expect(mixed.sheets.save([newSheet()])).rejects.toMatchObject({ code: 'WRITE_CONFLICT' });
   });
 
   it('opens with an invitation, and only with a real one', async () => {
@@ -80,17 +81,45 @@ describe('who can see and change what', () => {
     expect(await joinTeam(cleo, 'f'.repeat(32))).toBeNull();
     expect(await joinTeam(cleo, team.inviteCode)).toBe(team.id);
     expect(await joinTeam(cleo, team.inviteCode)).toBe(team.id);
-    expect(await teamSpace(cleo, team).records.load()).toMatchObject({ title: mealRoute.title });
+    expect(await open(cleo, team).records.load()).toMatchObject({ title: mealRoute.title });
   });
 
   it('lets exactly one of two people change the same cell at the same moment', async () => {
     const shared = await startTeam(ana, 'Race');
     await joinTeam(ben, shared.inviteCode);
     const tries = Array.from({ length: 10 }, (_, i) =>
-      teamSpace(i % 2 ? ana : ben, shared).records.write(ring(`Try ${i}`)),
+      open(i % 2 ? ana : ben, shared).records.write(ring(`Try ${i}`)),
     );
     const results = await Promise.all(tries);
     expect(results.filter((moved) => moved.length === 0)).toHaveLength(1);
+  });
+
+  it('keeps a page inside the list it was printed from', async () => {
+    const shared = await startTeam(ana, 'Two lists');
+    const listId = await addList(ana, shared.id, { ...mealRoute, title: 'Another round' });
+    const sheet = newSheet();
+    await open(ana, shared).sheets.save([sheet]);
+    // Both lists have a row r1: read against the other list, this page would change the wrong person.
+    expect(await teamSpace(ana, shared.id, listId).sheets.find(sheet.id)).toBeNull();
+    expect(await open(ana, shared).sheets.find(sheet.id)).toEqual(sheet);
+    const lists = (await listTeams(ana)).find(({ id }) => id === shared.id)!.lists;
+    expect(lists.map(({ title }) => title)).toEqual(['Another round', mealRoute.title]);
+  });
+
+  it('lets only members add a list, and only one that fits', async () => {
+    await expect(addList(ben, team.id, mealRoute)).rejects.toMatchObject({ code: '42501' });
+    await expect(addList(visitor(), team.id, mealRoute)).rejects.toMatchObject({ code: '42501' });
+    const rows = Array.from({ length: 101 }, (_, i) => ({ id: `r${i}`, cells: {} }));
+    await expect(addList(ana, team.id, { ...mealRoute, rows })).rejects.toMatchObject({
+      hint: 'too-many-records',
+    });
+  });
+
+  it('stops at 20 lists for each team', async () => {
+    const full = await startTeam(ana, 'Full');
+    const small = { ...mealRoute, rows: mealRoute.rows.slice(0, 1) };
+    await Promise.all(Array.from({ length: 19 }, () => addList(ana, full.id, small)));
+    await expect(addList(ana, full.id, small)).rejects.toMatchObject({ hint: 'list-limit' });
   });
 
   it('stops at 5 teams for each person', async () => {

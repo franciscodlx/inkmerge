@@ -9,20 +9,29 @@ export interface Team {
   readonly id: string;
   readonly name: string;
   readonly inviteCode: string;
-  readonly roundId: string;
+  /** Newest first. There is always at least one. */
+  readonly lists: readonly TeamList[];
+}
+
+export interface TeamList {
+  readonly id: string;
+  readonly title: string;
 }
 
 /** Row-level security already limits this to the teams of whoever is signed in. */
 export const listTeams = async (backend: Backend): Promise<readonly Team[]> => {
   const { data, error } = await backend
     .from('teams')
-    .select('id, name, invite_code, rounds(id)')
-    .order('created_at');
+    .select('id, name, invite_code, rounds(id, title)')
+    .order('created_at')
+    .order('created_at', { referencedTable: 'rounds', ascending: false });
   if (error) throw new BackendError(error);
-  return data.flatMap((team) => {
-    const round = team.rounds[0];
-    return round ? [{ id: team.id, name: team.name, inviteCode: team.invite_code, roundId: round.id }] : [];
-  });
+  return data.map(({ id, name, invite_code: inviteCode, rounds: lists }) => ({
+    id,
+    name,
+    inviteCode,
+    lists,
+  }));
 };
 
 /** Starts a team with a round to work on. Returns the team's id. */
@@ -37,6 +46,18 @@ export const createTeam = async (backend: Backend, name: string, round: Table): 
   return data;
 };
 
+/** Adds a list next to the ones the team has. Returns the list's id. */
+export const addList = async (backend: Backend, teamId: string, list: Table): Promise<string> => {
+  const { data, error } = await backend.rpc('add_list', {
+    target_team: teamId,
+    list_title: list.title,
+    list_columns: toJson(list.columns),
+    list_rows: toJson(list.rows),
+  });
+  if (error) throw new BackendError(error);
+  return data;
+};
+
 /** Returns null when no team has this invitation. */
 export const joinTeam = async (backend: Backend, inviteCode: string): Promise<string | null> => {
   const { data, error } = await backend.rpc('join_team', { code: inviteCode });
@@ -44,16 +65,16 @@ export const joinTeam = async (backend: Backend, inviteCode: string): Promise<st
   return data;
 };
 
-/** A team's shared records and printed pages. */
-export const teamSpace = (backend: Backend, team: Team): Space => ({
-  id: team.id,
+/** One of a team's lists and the pages printed from it. */
+export const teamSpace = (backend: Backend, teamId: string, listId: string): Space => ({
+  id: listId,
   handwriting: readingsAvailable ? httpHandwritingReader(() => accessToken(backend)) : null,
   records: {
     async load() {
       const { data, error } = await backend
         .from('rounds')
         .select('title, columns, records(id, cells)')
-        .eq('id', team.roundId)
+        .eq('id', listId)
         .order('position', { referencedTable: 'records' })
         .single();
       if (error) throw new BackendError(error);
@@ -62,7 +83,7 @@ export const teamSpace = (backend: Backend, team: Team): Space => ({
     async write(writes) {
       if (writes.length === 0) return [];
       const { data, error } = await backend.rpc('write_cells', {
-        target_round: team.roundId,
+        target_round: listId,
         writes: toJson(writes),
       });
       if (error) throw new BackendError(error);
@@ -75,18 +96,26 @@ export const teamSpace = (backend: Backend, team: Team): Space => ({
   },
   sheets: {
     async find(id) {
-      const { data, error } = await backend.from('sheets').select('printed').eq('id', id).maybeSingle();
+      // Only this list's pages: every list calls its rows r1, r2…, so another list's page would land on the wrong people.
+      const { data, error } = await backend
+        .from('sheets')
+        .select('printed')
+        .eq('id', id)
+        .eq('round_id', listId)
+        .maybeSingle();
       if (error) throw new BackendError(error);
       return data ? parseSheet(data.printed) : null;
     },
-    async save(sheet) {
-      const { error } = await backend.from('sheets').insert({
-        id: sheet.id,
-        round_id: team.roundId,
-        team_id: team.id,
-        printed_at: sheet.printedAt,
-        printed: toJson(sheet),
-      });
+    async save(sheets) {
+      const { error } = await backend.from('sheets').insert(
+        sheets.map((sheet) => ({
+          id: sheet.id,
+          round_id: listId,
+          team_id: teamId,
+          printed_at: sheet.printedAt,
+          printed: toJson(sheet),
+        })),
+      );
       if (error) throw new BackendError(error);
     },
   },

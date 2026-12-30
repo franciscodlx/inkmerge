@@ -1,9 +1,11 @@
 'use client';
-import { type SyntheticEvent, useCallback, useEffect, useId, useState } from 'react';
+import { type SyntheticEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { mealRoute } from '@/domain/meal-route';
+import type { Table } from '@/domain/sheet';
 import { type Backend, backend } from '@/infrastructure/backend';
-import { browserSpace, resetBrowserSpace } from '@/infrastructure/browser-space';
+import { browserSpace, resetBrowserSpace, startBrowserList } from '@/infrastructure/browser-space';
 import {
+  addList,
   BackendError,
   createTeam,
   joinTeam,
@@ -26,7 +28,10 @@ export const FrontDesk = () => {
   const [account, setAccount] = useState<Account>({ status: 'checking' });
   const [invitation, setInvitation] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
-  const [demoRun, setDemoRun] = useState(0);
+  const [demo, setDemo] = useState<{ run: number; list: Table; arrival?: string }>({
+    run: 0,
+    list: mealRoute,
+  });
 
   const openTeam = useCallback(async (client: Backend, teamId?: string) => {
     const teams = await listTeams(client);
@@ -174,15 +179,31 @@ export const FrontDesk = () => {
         </p>
       </section>
       {team && client ? (
-        <TeamWorkspace key={team.id} client={client} team={team} />
+        <TeamWorkspace
+          key={team.id}
+          client={client}
+          team={team}
+          onListsChanged={() => openTeam(client, team.id)}
+        />
       ) : (
         <Workspace
-          key={`demo-${demoRun}`}
+          key={`demo-${demo.run}`}
           space={browserSpace}
-          initial={mealRoute}
+          initial={demo.list}
+          arrival={demo.arrival}
+          newListEffect="It replaces the list in this browser, so download that one first if you need it."
+          onNewList={(list) => {
+            try {
+              startBrowserList(list);
+            } catch {
+              return Promise.resolve('This browser has no room left for the list.');
+            }
+            setDemo({ run: demo.run + 1, list, arrival: `${list.title} is ready.` });
+            return Promise.resolve(null);
+          }}
           onStartOver={() => {
             resetBrowserSpace();
-            setDemoRun((run) => run + 1);
+            setDemo({ run: demo.run + 1, list: mealRoute, arrival: 'The example is back.' });
           }}
         />
       )}
@@ -190,9 +211,54 @@ export const FrontDesk = () => {
   );
 };
 
-const TeamWorkspace = ({ client, team }: { readonly client: Backend; readonly team: Team }) => {
-  const [space] = useState(() => teamSpace(client, team));
-  return <Workspace space={space} />;
+interface TeamWorkspaceProps {
+  readonly client: Backend;
+  readonly team: Team;
+  readonly onListsChanged: () => Promise<void>;
+}
+
+const TeamWorkspace = ({ client, team, onListsChanged }: TeamWorkspaceProps) => {
+  const [open, setOpen] = useState<{ id: string | undefined; arrival?: string }>({ id: team.lists[0]?.id });
+  const listId = open.id;
+  const space = useMemo(() => listId && teamSpace(client, team.id, listId), [client, team.id, listId]);
+  if (!space) return null;
+
+  const add = async (list: Table): Promise<string | null> => {
+    try {
+      const id = await addList(client, team.id, list);
+      await onListsChanged();
+      setOpen({ id, arrival: `${list.title} is ready, and the team can see it.` });
+      return null;
+    } catch (error) {
+      return error instanceof BackendError && error.hint === 'list-limit'
+        ? 'Your team already has 20 lists, which is the limit.'
+        : 'Your list was not saved. Check your connection and try again.';
+    }
+  };
+
+  return (
+    <Workspace
+      key={space.id}
+      space={space}
+      arrival={open.arrival}
+      newListEffect="It is added next to your team’s other lists."
+      onNewList={add}
+      lists={
+        team.lists.length > 1 && (
+          <label className="pick">
+            List
+            <select value={space.id} onChange={(event) => setOpen({ id: event.target.value })}>
+              {team.lists.map(({ id, title }) => (
+                <option key={id} value={id}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      }
+    />
+  );
 };
 
 const NewTeam = ({ onCreate }: { readonly onCreate: (name: string) => Promise<void> }) => {

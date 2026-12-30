@@ -22,7 +22,8 @@ export interface CodeReader {
 
 export interface SheetStore {
   find(id: string): Promise<Sheet | null>;
-  save(sheet: Sheet): Promise<void>;
+  /** All the pages of a list, or none. */
+  save(sheets: readonly Sheet[]): Promise<void>;
 }
 
 export interface RecordBook {

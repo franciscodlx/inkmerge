@@ -79,6 +79,24 @@ test('two people share the records, and a merge never erases what the other one 
   // Marks and text are shared. The picture is not: it would weigh far more than this.
   expect(Math.max(...sent.map((body) => body.length))).toBeLessThan(10_000);
 
+  // A second list sits next to the first, and the other person can open both.
+  await office.getByText('Use your own list').click();
+  await office.getByLabel(/Choose a CSV file/).setInputFiles({
+    name: 'Tool loans.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Tool,Returned\nDrill,no\nSaw,no'),
+  });
+  await office.getByRole('button', { name: 'Use this list' }).click();
+  await status(office, 'Tool loans is ready, and the team can see it.');
+  await office.getByLabel('Returned, Saw').check();
+  await status(office, 'Saved.');
+  await axe(office);
+  await fitsSmallPhone(office);
+  await helper.reload();
+  await expect(helper.getByLabel('Returned, Saw')).toBeChecked();
+  await helper.getByRole('combobox', { name: 'List' }).selectOption('Tuesday lunch round, North side');
+  await expect(theirs).toHaveValue('Knock on the window');
+
   await office.getByRole('button', { name: 'Sign out' }).click();
   await expect(office.getByText('This is the demo, and it stays in your browser.')).toBeVisible();
   await expect(office.getByLabel('Note for the next visit, Ines Carvalho')).toHaveValue(

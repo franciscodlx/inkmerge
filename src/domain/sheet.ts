@@ -25,6 +25,8 @@ export interface Table {
 /** The printed page: a frozen copy of the table, and the common ancestor of the later merge. */
 export interface Sheet {
   readonly id: string;
+  /** Which page of the printed list this is. Absent when the list fits on one. */
+  readonly part?: { readonly number: number; readonly of: number };
   readonly printedAt: string;
   readonly table: Table;
 }

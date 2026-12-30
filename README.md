@@ -2,7 +2,9 @@
 
 **Your clipboard is a branch.** Print live records, write on them with a pen, photograph the page, and merge the ink back without losing what changed meanwhile.
 
-Built for the AWS _Amplify your Ideas_ competition. Status: iteration 2 of 8, running locally. See the [roadmap](docs/ROADMAP.md).
+**Try it: [inkmerge.amplify.app](https://inkmerge.amplify.app).** The demo needs no account.
+
+Built for the AWS _Amplify your Ideas_ competition. Status: iteration 6 of 8. See the [roadmap](docs/ROADMAP.md).
 
 ## The problem
 
@@ -43,6 +45,8 @@ pnpm e2e                    # now also covers two people sharing a team
 
 The last two create test accounts and teams in the local database, and remove them.
 
+**Your own records:** open _Use your own list_, choose a CSV file and say which columns the pen can fill. _Download as CSV_ gives the merged records back.
+
 No printer? Press **Fill in an example and read it**, or draw on the page on screen.
 
 ## Code map
@@ -63,10 +67,10 @@ ESLint enforces the direction of these layers. Decisions are in [`docs/adr`](doc
 ## Limits today
 
 - Handwritten notes are typed by the reviewer from their picture. With `BEDROCK_REGION` and `BEDROCK_MODEL_ID` set at build time, signed-in teams can ask Amazon Bedrock for a suggestion, which a person still confirms ([ADR 5](docs/adr/0005-ai-only-for-handwriting.md)). Its accuracy on real handwriting is [not measured yet](evals/handwriting/README.md).
-- A team works on one example round. Your own tables are iteration 6.
+- A list comes from a CSV file and holds up to 100 rows. It cannot be renamed or deleted yet ([ADR 10](docs/adr/0010-own-lists.md)).
 - Anyone with a team’s link can join. Replacing the link and removing people are pending.
 - Teammates’ changes appear when the window comes back into focus, not live.
-- One page holds 8 rows. A pen can add a tick but not remove one that was printed.
+- One page holds 9 rows; longer lists print on several pages. A pen can add a tick but not remove one that was printed.
 - Photographs are simulated in tests (angle, shade, noise, blur, curl). Trials with real paper and phones are pending.
 
 ## Prior art

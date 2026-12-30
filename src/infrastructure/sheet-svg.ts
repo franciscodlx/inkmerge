@@ -8,6 +8,8 @@ const FONT = 'font-family="Helvetica, Arial, sans-serif"';
 /** Printed values stay well above the ink threshold, so toner is never taken for a pen. */
 const FRAME = '#8a8f98';
 const TEXT_PADDING = 2;
+/** What fits between the two top codes at the size of the title. */
+const TITLE_LETTERS = 48;
 
 /** The page to print, in millimetres. Pure text output: the same bytes in a browser, a test or a server. */
 export const renderSheetSvg = (sheet: Sheet): string => {
@@ -21,12 +23,19 @@ export const renderSheetSvg = (sheet: Sheet): string => {
   const parts = [
     `<rect width="${PAGE.width}" height="${PAGE.height}" fill="#fff"/>`,
     ...CORNERS.map((corner) => qr(encodeMarker({ sheetId: sheet.id, corner }), layout.markers[corner])),
-    text(sheet.table.title, 36, 20, 6, 'font-weight="700"'),
-    text(`Page ${sheet.id}, printed ${printed} UTC`, 36, 26.5, 3.2),
+    text(wrap(sheet.table.title, TITLE_LETTERS * 1.65, 1)[0] ?? '', 36, 20, 6, 'font-weight="700"'),
+    text(
+      `Page ${sheet.part ? `${sheet.part.number} of ${sheet.part.of}, code ` : ''}${sheet.id}, printed ${printed} UTC`,
+      36,
+      26.5,
+      3.2,
+    ),
     text('Tick a box or write below the dotted line. Leave the rest blank.', 36, 33, 3.6),
     ...layout.headers.flatMap(({ column, box }) => [
       `<rect ${place(box)} fill="#fff" stroke="${FRAME}" stroke-width=".3"/>`,
-      text(column.title, box.x + TEXT_PADDING, box.y + 6, 3.4, 'font-weight="700"'),
+      ...wrap(column.title, box.width - 2 * TEXT_PADDING, 2).map((line, i, { length }) =>
+        text(line, box.x + TEXT_PADDING, box.y + (length === 1 ? 6 : 4 + i * 3.8), 3.4, 'font-weight="700"'),
+      ),
     ]),
     ...layout.dots.flatMap(({ left, right }) =>
       [left, right].map(({ x, y }) => `<circle cx="${x}" cy="${y}" r="${ROW_DOT.radius}" fill="#000"/>`),

@@ -57,6 +57,10 @@ export const WritingDesk = ({ sheet, busy, onRead }: Props) => {
     if (canvasRef.current) onRead(photoFromCanvas(canvasRef.current));
   };
 
+  const hasExample = sheet.table.rows.some((row) =>
+    sheet.table.columns.some((column) => EXAMPLE[`${row.id}/${column.key}`]),
+  );
+
   const fillIn = async () => {
     await reset();
     if (!canvasRef.current) return;
@@ -67,9 +71,11 @@ export const WritingDesk = ({ sheet, busy, onRead }: Props) => {
   return (
     <div className="desk">
       <div className="actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void fillIn()}>
-          Fill in an example and read it
-        </button>
+        {hasExample && (
+          <button type="button" className="primary" disabled={busy} onClick={() => void fillIn()}>
+            Fill in an example and read it
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={read}>
           Read what I wrote
         </button>

@@ -46,7 +46,13 @@ export const spaceContract = (freshSpace: () => Promise<Space>): void => {
       sheetIdFrom(crypto.getRandomValues(new Uint8Array(10))),
       new Date(),
     );
-    await sheets.save(sheet);
+    const second = {
+      ...sheet,
+      id: sheetIdFrom(crypto.getRandomValues(new Uint8Array(10))),
+      part: { number: 2, of: 2 },
+    };
+    await sheets.save([sheet, second]);
+    expect(await sheets.find(second.id)).toEqual(second);
     await records.write([{ rowId: 'r1', columnKey: 'note', expected: 'Ring twice', value: 'Moved away' }]);
     expect(await sheets.find(sheet.id)).toEqual(sheet);
     expect(await sheets.find('0000000000')).toBeNull();

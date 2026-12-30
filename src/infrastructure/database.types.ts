@@ -153,6 +153,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_list: {
+        Args: {
+          list_columns: Json;
+          list_rows: Json;
+          list_title: string;
+          target_team: string;
+        };
+        Returns: string;
+      };
       create_team: {
         Args: {
           round_columns: Json;

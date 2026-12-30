@@ -5,8 +5,11 @@ import { prepareZXingModule } from 'zxing-wasm/reader';
 import type { SheetStore } from '@/application/ports';
 import { scanSheet } from '@/application/scan-sheet';
 import type { Box } from '@/domain/geometry';
+import { parseCsv } from '@/domain/csv';
 import { layoutSheet } from '@/domain/layout';
 import { mealRoute } from '@/domain/meal-route';
+import { buildList, draftList } from '@/domain/own-list';
+import { printList } from '@/domain/print-list';
 import { printSheet, type Sheet } from '@/domain/sheet';
 import { renderSheetSvg } from '@/infrastructure/sheet-svg';
 import { zxingCodeReader } from '@/infrastructure/zxing-code-reader';
@@ -127,4 +130,25 @@ describe('refusing to guess', () => {
     const photo = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(255) };
     expect(await scanSheet(photo, zxingCodeReader, storeOf(sheet))).toEqual({ status: 'no-markers' });
   });
+});
+
+it('reads the second page of somebody’s own list', async () => {
+  const csv = `Tool,Returned,Condition\n${Array.from({ length: 14 }, (_, i) => `Drill ${i + 1},,`).join('\n')}`;
+  const draft = draftList(parseCsv(csv));
+  if ('problem' in draft) throw new Error(draft.problem);
+  const kinds = ['context', 'check', 'text'] as const;
+  const list = buildList('Tool loans', {
+    ...draft,
+    columns: draft.columns.map((column, i) => ({ ...column, use: kinds[i]! })),
+  });
+  if (typeof list === 'string') throw new Error(list);
+  const ids = ['PAGE000001', 'PAGE000002'];
+  const [first, second] = printList(list, () => ids.shift()!, new Date('2027-01-05T15:00:00Z'));
+  const { penArea } = layoutSheet(second!.table).cells.find(
+    (cell) => cell.rowId === 'r12' && cell.column.kind === 'check',
+  )!;
+  const photo = await photograph(renderSheetSvg(second!), [tick(penArea!)], straight);
+  const result = await scanSheet(photo, zxingCodeReader, storeOf(first!, second!));
+  expect(result).toMatchObject({ status: 'read', sheet: { id: 'PAGE000002', part: { number: 2, of: 2 } } });
+  expect(inkedIn(result)).toEqual(['r12/c2']);
 });

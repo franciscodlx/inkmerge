@@ -409,6 +409,96 @@ tbody th span {
   }
 }
 
+/* Somebody's own list */
+.pick {
+  margin-block-end: 1rem;
+}
+
+.own-list {
+  border: 1px solid var(--line);
+  background: var(--printed);
+}
+
+.own-list summary {
+  min-block-size: 3rem;
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.own-list form {
+  padding: 0 1rem 1rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  max-inline-size: 28rem;
+  margin-block: 1.25rem;
+  font-weight: 700;
+}
+
+.field input {
+  font-weight: 400;
+}
+
+.uses fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  border-block-end: 1px solid #c3ccd4;
+}
+
+.uses legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.uses p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-block-start: 0.25rem;
+}
+
+.choices label {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+
+@media (width >= 56rem) {
+  .uses fieldset {
+    display: grid;
+    grid-template-columns: 16rem 1fr;
+    column-gap: 1.5rem;
+    align-items: center;
+  }
+
+  .uses legend {
+    grid-column: 1;
+  }
+
+  .uses legend + p {
+    grid-column: 1;
+  }
+
+  .uses fieldset > :last-child {
+    grid-area: 1 / 2 / span 2 / 3;
+  }
+}
+
 /* The page on screen */
 .desk canvas {
   display: block;
@@ -538,5 +628,10 @@ input[type='text'].suggested {
     display: block;
     inline-size: 100vw;
     block-size: auto;
+    break-inside: avoid;
+  }
+
+  .paper svg + svg {
+    break-before: page;
   }
 }

@@ -10,10 +10,22 @@ export const parseTable = (json: unknown): Table => {
 };
 
 export const parseSheet = (json: unknown): Sheet => {
-  const { id, printedAt, table } = objectOf(json);
+  const { id, printedAt, table, part } = objectOf(json);
   const at = textOf(printedAt);
   if (Number.isNaN(Date.parse(at))) throw new TypeError('A page needs the date it was printed');
-  return { id: textOf(id), printedAt: at, table: parseTable(table) };
+  const sheet = { id: textOf(id), printedAt: at, table: parseTable(table) };
+  return part === undefined ? sheet : { ...sheet, part: parsePart(part) };
+};
+
+const parsePart = (json: unknown): NonNullable<Sheet['part']> => {
+  const { number, of } = objectOf(json);
+  return { number: countOf(number), of: countOf(of) };
+};
+
+const countOf = (json: unknown): number => {
+  if (typeof json !== 'number' || !Number.isInteger(json) || json < 1)
+    throw new TypeError('Expected a count');
+  return json;
 };
 
 export const parseColumns = (json: unknown): readonly Column[] =>

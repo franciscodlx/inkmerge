@@ -1,11 +1,12 @@
 import type { Space } from '@/application/ports';
 import { applyWrites } from '@/domain/cell-write';
 import { mealRoute } from '@/domain/meal-route';
+import type { Table } from '@/domain/sheet';
 import { parseSheet, parseTable } from './sheet-json';
 
 const RECORDS = 'inkmerge.records';
 const SHEETS = 'inkmerge.sheets';
-const KEEP = 20;
+const KEEP = 60;
 
 /** The demo: everything stays in this browser, so nobody needs an account and no visitor sees another. */
 export const browserSpace: Space = {
@@ -21,9 +22,8 @@ export const browserSpace: Space = {
   handwriting: null,
   sheets: {
     find: (id) => Promise.resolve(readSheets().find((sheet) => sheet.id === id) ?? null),
-    save(sheet) {
-      const others = readSheets().filter((candidate) => candidate.id !== sheet.id);
-      localStorage.setItem(SHEETS, JSON.stringify([sheet, ...others].slice(0, KEEP)));
+    save(sheets) {
+      localStorage.setItem(SHEETS, JSON.stringify([...sheets, ...readSheets()].slice(0, KEEP)));
       return Promise.resolve();
     },
   },
@@ -32,6 +32,12 @@ export const browserSpace: Space = {
 export const resetBrowserSpace = (): void => {
   localStorage.removeItem(RECORDS);
   localStorage.removeItem(SHEETS);
+};
+
+/** Replaces the list in this browser. Its pages go too: their rows have the same names as the new ones. */
+export const startBrowserList = (table: Table): void => {
+  localStorage.removeItem(SHEETS);
+  localStorage.setItem(RECORDS, JSON.stringify(table));
 };
 
 const readTable = () => read(RECORDS, parseTable) ?? mealRoute;
