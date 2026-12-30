@@ -21,6 +21,8 @@ That is a merge conflict, and software has known how to handle those for decades
 
 If a teammate changes a record while you are checking the ink, nothing is overwritten: the new value comes back as a conflict to settle.
 
+**Continue on your phone** shows a code that carries the printed page to a phone, so the demo can be printed from a computer and photographed with a phone. The page is inside the code; no server receives it ([ADR 12](docs/adr/0012-carry-a-page-to-a-phone.md)).
+
 **What was merged** lists every page that came back, who merged it and the ink behind each change. Undoing one puts back only what nobody has changed since ([ADR 11](docs/adr/0011-history-with-ink.md)).
 
 The app and the printed page speak English and Spanish.

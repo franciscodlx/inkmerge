@@ -2,7 +2,7 @@ import type { Space } from '@/application/ports';
 import { applyWrites } from '@/domain/cell-write';
 import { type MergeEntry, undoChanges } from '@/domain/history';
 import { mealRoute } from '@/domain/meal-route';
-import type { Table } from '@/domain/sheet';
+import type { Sheet, Table } from '@/domain/sheet';
 import { parseMerge, parseSheet, parseTable } from './sheet-json';
 
 const RECORDS = 'inkmerge.records';
@@ -75,6 +75,16 @@ export const startBrowserList = (table: Table): void => {
   localStorage.removeItem(SHEETS);
   localStorage.removeItem(MERGES);
   localStorage.setItem(RECORDS, JSON.stringify(table));
+};
+
+/** Whether opening something else would erase anybody's work. */
+export const browserHasWork = (): boolean =>
+  [RECORDS, SHEETS, MERGES].some((key) => localStorage.getItem(key) !== null);
+
+/** Starts again from a page printed on another device: its rows, as they were on paper. */
+export const openBrowserPage = (sheet: Sheet): void => {
+  startBrowserList(sheet.table);
+  localStorage.setItem(SHEETS, JSON.stringify([sheet]));
 };
 
 const readTable = () => read(RECORDS, parseTable) ?? mealRoute;

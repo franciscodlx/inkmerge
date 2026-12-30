@@ -140,6 +140,22 @@ export const es: Words = {
       'La hoja está doblada y una marca podría caer en la persona equivocada. Extiéndela y toma otra foto.',
   },
 
+  phone: {
+    open: 'Continuar en tu celular',
+    help: 'Escanea esto con tu celular y fotografía la hoja desde ahí. El celular recibe su propia copia de esta hoja. Nada se envía a un servidor.',
+    stays:
+      'Lo que combines en el celular se queda en el celular. Para compartir registros en vivo, crea un equipo.',
+    code: (id) => `Código que abre la hoja ${id} en un celular`,
+    tooLong:
+      'Esta hoja tiene demasiado texto para un código. Para usar un celular, inicia sesión y crea un equipo.',
+    arrived: (id) => `La hoja ${id} está lista en este dispositivo. Fotografíala abajo.`,
+    asks: (title) =>
+      `Este enlace trae una hoja impresa de «${title}». Al abrirla se reemplaza la lista de este navegador.`,
+    openPage: 'Abrir la hoja',
+    signedIn: 'Este enlace trae una hoja de la demo. Cierra sesión para abrirla.',
+    broken: 'Este enlace no contiene una hoja. Crea un código nuevo y vuelve a escanearlo.',
+  },
+
   review: {
     heading: '3. Combina la tinta',
     place: (number, of, left) =>

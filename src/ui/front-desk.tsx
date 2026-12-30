@@ -1,9 +1,16 @@
 'use client';
 import { type SyntheticEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { mealRoute } from '@/domain/meal-route';
-import type { Table } from '@/domain/sheet';
+import type { Sheet, Table } from '@/domain/sheet';
 import { type Backend, backend } from '@/infrastructure/backend';
-import { browserSpace, resetBrowserSpace, startBrowserList } from '@/infrastructure/browser-space';
+import {
+  browserHasWork,
+  browserSpace,
+  openBrowserPage,
+  resetBrowserSpace,
+  startBrowserList,
+} from '@/infrastructure/browser-space';
+import { pageFromHash } from '@/infrastructure/page-link';
 import {
   addList,
   BackendError,
@@ -28,13 +35,36 @@ const INVITATION = 'inkmerge.invitation';
 export const FrontDesk = () => {
   const [account, setAccount] = useState<Account>({ status: 'checking' });
   const [invitation, setInvitation] = useState<string | null>(null);
-  const { account: words, lists } = useWords();
+  const { account: words, lists, phone } = useWords();
   const language = useLanguage();
   const [notice, setNotice] = useSaying();
-  const [demo, setDemo] = useState<{ run: number; list: Table; arrival?: Say }>({
+  const [demo, setDemo] = useState<{ run: number; list: Table; page?: Sheet; arrival?: Say }>({
     run: 0,
     list: mealRoute,
   });
+
+  /** A page that came in a link and waits for a yes. */
+  const [handed, setHanded] = useState<Sheet | null>(null);
+
+  const openPage = useCallback(
+    (page: Sheet) => {
+      try {
+        openBrowserPage(page);
+      } catch {
+        setNotice(({ lists: say }) => say.noRoom);
+        return;
+      }
+      setHanded(null);
+      setNotice(() => '');
+      setDemo(({ run }) => ({
+        run: run + 1,
+        list: page.table,
+        page,
+        arrival: ({ phone }) => phone.arrived(page.id),
+      }));
+    },
+    [setNotice],
+  );
 
   const openTeam = useCallback(async (client: Backend, teamId?: string) => {
     const teams = await listTeams(client);
@@ -42,6 +72,16 @@ export const FrontDesk = () => {
   }, []);
 
   useEffect(() => {
+    const handOver = async (): Promise<void> => {
+      const { hash } = window.location;
+      if (!hash.startsWith('#page=')) return;
+      window.history.replaceState(null, '', window.location.pathname);
+      const page = await pageFromHash(hash);
+      if (!page) setNotice(({ phone }) => phone.broken);
+      // A link never erases a list by itself.
+      else if (browserHasWork()) setHanded(page);
+      else openPage(page);
+    };
     const check = async (): Promise<void> => {
       setInvitation(takeInvitation());
       const client = backend();
@@ -64,8 +104,14 @@ export const FrontDesk = () => {
         setAccount({ status: 'unavailable' });
       }
     };
+    // The page does not wait for the account: without a connection to it, the demo still works.
+    const onLink = (): void => void handOver();
+    onLink();
     void check();
-  }, [openTeam]);
+    // A link pasted over the open app changes the address without loading the page again.
+    window.addEventListener('hashchange', onLink);
+    return () => window.removeEventListener('hashchange', onLink);
+  }, [openPage, openTeam, setNotice]);
 
   const attempt = async (work: (client: Backend) => Promise<void>): Promise<void> => {
     const client = backend();
@@ -119,6 +165,19 @@ export const FrontDesk = () => {
   return (
     <>
       <section className={team ? 'account account-team' : 'account'} aria-label={words.label}>
+        {handed && (
+          <div className="actions">
+            <p>{account.status === 'signed-in' ? phone.signedIn : phone.asks(handed.table.title)}</p>
+            {account.status !== 'signed-in' && (
+              <button type="button" className="primary" onClick={() => openPage(handed)}>
+                {phone.openPage}
+              </button>
+            )}
+            <button type="button" onClick={() => setHanded(null)}>
+              {words.notNow}
+            </button>
+          </div>
+        )}
         {account.status === 'checking' && <p>{words.checking}</p>}
         {account.status === 'unavailable' && <p>{words.unavailable}</p>}
         {account.status === 'signed-out' && (
@@ -184,6 +243,7 @@ export const FrontDesk = () => {
           key={`demo-${demo.run}`}
           space={browserSpace}
           initial={demo.list}
+          page={demo.page}
           arrival={demo.arrival}
           solo
           newListEffect={lists.demoEffect}

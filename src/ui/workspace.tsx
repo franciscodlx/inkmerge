@@ -1,5 +1,5 @@
 'use client';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Photo, Space } from '@/application/ports';
 import { type ScanResult, scanSheet } from '@/application/scan-sheet';
 import { type CellWrite, putWrites } from '@/domain/cell-write';
@@ -16,6 +16,7 @@ import { zxingCodeReader } from '@/infrastructure/zxing-code-reader';
 import { cellNames, History } from './history';
 import { type Say, SILENCE, useSaying, useWords } from './language';
 import { OwnList } from './own-list';
+import { PhonePanel } from './phone-panel';
 import { RecordsTable } from './records-table';
 import { Review } from './review';
 import type { Words } from './words/en';
@@ -33,6 +34,8 @@ interface Props {
   readonly space: Space;
   /** What to show before the first load, when it is known. */
   readonly initial?: Table;
+  /** A page made on another device, to start with. */
+  readonly page?: Sheet | undefined;
   /** Said on arrival, when a person's own action brought them to this list. */
   readonly arrival?: Say | undefined;
   readonly lists?: ReactNode;
@@ -49,6 +52,7 @@ const UNREACHABLE: Say = (words) => words.unreachable;
 export const Workspace = ({
   space,
   initial,
+  page,
   arrival,
   lists,
   solo = false,
@@ -58,15 +62,20 @@ export const Workspace = ({
 }: Props) => {
   const words = useWords();
   const [table, setTable] = useState(initial ?? null);
-  const [sheets, setSheets] = useState<readonly Issued[]>([]);
+  const [sheets, setSheets] = useState<readonly Issued[]>(() =>
+    page ? [{ sheet: page, svg: renderSheetSvg(page, words.paper) }] : [],
+  );
   const [onDesk, setOnDesk] = useState(0);
   /** Pages that were read and wait to be merged. The first one is on screen. */
   const [scans, setScans] = useState<readonly Scan[]>([]);
+  const [toPhone, setToPhone] = useState(false);
+  const phonePanel = useId();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useSaying(arrival);
   const [revision, setRevision] = useState(0);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const recordsHeading = useRef<HTMLHeadingElement>(null);
+  const returnHeading = useRef<HTMLHeadingElement>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Reads and writes take turns, so a slow answer never paints over a newer change. */
@@ -108,8 +117,8 @@ export const Workspace = ({
   const loaded = table !== null;
   useEffect(() => {
     // The control the person used is gone, so take the keyboard to what it opened.
-    if (loaded && arrival) recordsHeading.current?.focus();
-  }, [loaded, arrival]);
+    if (loaded && arrival) (page ? returnHeading : recordsHeading).current?.focus();
+  }, [loaded, arrival, page]);
 
   const save = async (writes: readonly CellWrite[], saved: Say): Promise<void> => {
     setTable((now) => now && putWrites(now, writes));
@@ -246,6 +255,18 @@ export const Workspace = ({
   const pages = pagesFor(table.rows.length);
   const issued = sheets[onDesk];
   const sheet = issued?.sheet;
+  const picker = sheets.length > 1 && (
+    <label className="pick">
+      {words.back.pickPage}
+      <select value={onDesk} onChange={(event) => setOnDesk(Number(event.target.value))}>
+        {sheets.map(({ sheet: { id } }, i) => (
+          <option key={id} value={i}>
+            {words.back.pageOf(i + 1, sheets.length)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <>
@@ -265,6 +286,16 @@ export const Workspace = ({
               {words.records.print(sheets.length, sheet.id)}
             </button>
           )}
+          {solo && sheet && (
+            <button
+              type="button"
+              aria-expanded={toPhone}
+              aria-controls={toPhone ? phonePanel : undefined}
+              onClick={() => setToPhone(!toPhone)}
+            >
+              {words.phone.open}
+            </button>
+          )}
           <button type="button" onClick={() => downloadCsv(table, words.ownList)}>
             {words.records.download}
           </button>
@@ -274,11 +305,14 @@ export const Workspace = ({
             </button>
           )}
         </div>
+        {solo && toPhone && sheet && <PhonePanel id={phonePanel} sheet={sheet} picker={picker} />}
         <OwnList effect={newListEffect} busy={busy} onUse={(list) => void addNewList(list)} />
       </section>
 
       <section aria-labelledby="return">
-        <h2 id="return">{words.back.heading}</h2>
+        <h2 id="return" ref={returnHeading} tabIndex={-1}>
+          {words.back.heading}
+        </h2>
         {sheet && !isExample && <p>{words.back.lead}</p>}
         {sheet && isExample && (
           <>
@@ -307,18 +341,7 @@ export const Workspace = ({
         {issued && (
           <>
             <p>{words.back.noPrinter}</p>
-            {sheets.length > 1 && (
-              <label className="pick">
-                {words.back.pickPage}
-                <select value={onDesk} onChange={(event) => setOnDesk(Number(event.target.value))}>
-                  {sheets.map(({ sheet: { id } }, i) => (
-                    <option key={id} value={i}>
-                      {words.back.pageOf(i + 1, sheets.length)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            {picker}
             <WritingDesk
               key={issued.sheet.id}
               sheet={issued.sheet}

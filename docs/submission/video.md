@@ -23,8 +23,8 @@ Target 2:35, limit 3:00. About 250 words, spoken calmly.
 ## Before recording
 
 1. Open https://inkmerge.amplify.app in a clean browser profile, 1280 × 720, zoom 125%, and press **Start the demo over**.
-2. Print the page at 100% scale. **Print and scan from the same browser:** the demo keeps its pages there, so a phone cannot open a page made on the computer. To photograph with the phone, print from the phone, use one team account on both, or move the photo to the computer.
-3. After printing, press **Make two office changes**. It creates the calls about Ines and Joan.
+2. Print the page at 100% scale. Then press **Continue on your phone** and scan the code: the phone gets the page and can read its photo. Merge on one device only, and record that one: the demo does not send the result back.
+3. After printing, press **Make two office changes** on the device where you will merge. It creates the calls about Ines and Joan.
 4. On paper, tick Ruth, Ines and Joan under "Delivered" and Samuel under "No answer", and write "Knock on the window" for Ines.
 5. Record the voice separately, in a quiet room, and check it against the times above.
 

@@ -132,6 +132,20 @@ export const en = {
       'The page is bent or folded, so a mark could land on the wrong person. Lay it flat and take it again.',
   },
 
+  phone: {
+    open: 'Continue on your phone',
+    help: 'Scan this with your phone, then photograph the page there. The phone gets its own copy of this page. Nothing is sent to a server.',
+    stays: 'What you merge on the phone stays on the phone. To share live records, create a team.',
+    code: (id: string) => `Code that opens page ${id} on a phone`,
+    tooLong: 'This page has too much text to fit in a code. To use a phone, sign in and create a team.',
+    arrived: (id: string) => `Page ${id} is ready on this device. Photograph it below.`,
+    asks: (title: string) =>
+      `This link brings a printed page of “${title}”. Opening it replaces the list in this browser.`,
+    openPage: 'Open the page',
+    signedIn: 'This link brings a page from the demo. Sign out to open it.',
+    broken: 'This link does not hold a page. Make a new code and scan it again.',
+  },
+
   review: {
     heading: '3. Merge the ink',
     place: (number: number, of: number, left: number) =>
