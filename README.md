@@ -19,6 +19,12 @@ That is a merge conflict, and software has known how to handle those for decades
 3. **Photograph.** The browser finds the page, straightens it, and picks out only the cells with ink. The photo stays on the device; a team keeps only a small picture of each mark.
 4. **Merge.** Each cell is compared three ways: what was printed, what the pen wrote, what the record says now. Changes on one side go through. Real conflicts wait for a person, next to a picture of the ink.
 
+| What comes back                                                                                                                                          | What Inkmerge asks                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Example page: delivery ticks in blue ink, and the note “Knock on the window” written under the printed “Key under the blue pot”](docs/images/page.png) | ![Conflict for Ines Carvalho: the page said “Key under the blue pot”, the pen wrote “Knock on the window”, the record says now “Key is with the neighbour”. A person chooses](docs/images/conflict.png) |
+
+Both pictures are from the demo, with its example ink.
+
 If a teammate changes a record while you are checking the ink, nothing is overwritten: the new value comes back as a conflict to settle.
 
 **Continue on your phone** shows a code that carries the printed page to a phone, so the demo can be printed from a computer and photographed with a phone. The page is inside the code; no server receives it ([ADR 12](docs/adr/0012-carry-a-page-to-a-phone.md)).

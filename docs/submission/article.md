@@ -2,7 +2,8 @@
 Draft for AWS Builder Center. Before publishing:
   1. Fill in every [BRACKET]. Do not publish with one left.
   2. Tag: #social-good
-  3. Pictures: the page with ink, the conflict, the history (docs/submission/video.md lists the scenes).
+  3. Upload the two pictures from docs/images; Builder Center cannot read them from the repository.
+     Swap page.png for a photo of a real page as soon as there is one.
 -->
 
 # Your clipboard is a branch: merging pen and paper back into live records
@@ -15,10 +16,14 @@ Developers know this problem. It is a merge conflict.
 
 **Inkmerge treats a printed page as a branch that was offline for a few hours.** You print live records, write on them with any pen, and photograph the page. Each cell is then compared three ways: what was printed, what the pen wrote, and what the record says now. If only one side changed, that change goes through. If both did, a person decides, next to a picture of the ink.
 
+![Conflict for Ines Carvalho: the page said “Key under the blue pot”, the pen wrote “Knock on the window”, the record says now “Key is with the neighbour”. A person chooses](../images/conflict.png)
+
 - **Try it:** https://inkmerge.amplify.app (the demo needs no account or printer)
 - **Code:** https://github.com/franciscodlx/inkmerge
 - **Video:** [VIDEO LINK]
 - **Category:** #social-good
+
+![Example page: delivery ticks in blue ink, and the note “Knock on the window” written under the printed “Key under the blue pot”](../images/page.png)
 
 ## Who it is for
 
