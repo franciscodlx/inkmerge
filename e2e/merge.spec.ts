@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { axe, status } from './helpers';
+import { axe, fitsSmallPhone, status } from './helpers';
 
 test('ink and office edits both survive, and the one conflict waits for a person', async ({ page }) => {
   await page.goto('/');
@@ -103,4 +103,17 @@ test('a choice made before the record changed again has to be made again', async
   await status(page, 'Choose a side for 1 conflict');
   await expect(page.getByRole('radio', { name: 'Knock on the window' })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Merge into the records' })).toBeDisabled();
+});
+
+test('fits the narrowest phone at every step', async ({ page }) => {
+  await page.goto('/');
+  await fitsSmallPhone(page);
+  await page.getByRole('button', { name: 'Make the page' }).click();
+  await status(page, 'is ready');
+  await fitsSmallPhone(page);
+  await page.getByRole('button', { name: 'Make two office changes' }).click();
+  await page.getByRole('button', { name: 'Fill in an example and read it' }).click();
+  await page.getByLabel('Note for the next visit: what does it say?').fill('Knock on the window');
+  await expect(page.getByRole('radio', { name: 'Knock on the window' })).toBeVisible();
+  await fitsSmallPhone(page);
 });

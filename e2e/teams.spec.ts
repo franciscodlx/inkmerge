@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { localEndpoint } from '../test/backend/local-endpoint';
 import { cleanUp, newPerson, teamName } from '../test/backend/stack';
-import { axe, status } from './helpers';
+import { axe, fitsSmallPhone, status } from './helpers';
 
 test.skip(!localEndpoint(), 'Needs the local backend: aws amplifygen3 local run');
 test.afterAll(cleanUp);
@@ -23,6 +23,7 @@ test('two people share the records, and a merge never erases what the other one 
   await createAccount(office, 'office');
   await expect(office.getByLabel('Name your team')).toBeVisible();
   await axe(office);
+  await fitsSmallPhone(office);
   await office.screenshot({ path: testInfo.outputPath('new-team.png') });
   await office.getByLabel('Name your team').fill(teamName('North kitchen'));
   await office.getByRole('button', { name: 'Create the team' }).click();
@@ -33,6 +34,7 @@ test('two people share the records, and a merge never erases what the other one 
   await expect(invite).toHaveAttribute('aria-expanded', 'true');
   const link = await office.getByLabel(/Anyone with this link can join/).inputValue();
   await axe(office);
+  await fitsSmallPhone(office);
   await office.screenshot({ path: testInfo.outputPath('team.png') });
 
   const elsewhere = await browser.newContext();
@@ -119,6 +121,7 @@ test('the handwriting is suggested, and nothing merges until a person agrees', a
   await status(page, '1 of 1 note read');
   await expect(merge).toBeDisabled();
   await axe(page);
+  await fitsSmallPhone(page);
   await page.getByRole('region', { name: '3. Merge the ink' }).screenshot({
     path: testInfo.outputPath('suggested.png'),
   });

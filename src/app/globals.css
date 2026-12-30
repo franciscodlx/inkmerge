@@ -205,6 +205,8 @@ input[type='radio'] {
 
 .file {
   display: grid;
+  /* A file input will not shrink by itself: it would make the whole page wider than a small phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   justify-items: start;
   margin-block: 1rem;
