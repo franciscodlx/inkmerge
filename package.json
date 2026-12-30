@@ -23,6 +23,8 @@
     "e2e": "playwright test",
     "eval:pages": "tsx evals/handwriting/print.ts",
     "eval:paper": "tsx evals/paper/run.ts",
+    "eval:paper-pages": "tsx evals/paper/print.ts",
+    "eval:photos": "tsx evals/paper/photos.ts",
     "eval:handwriting": "tsx --env-file-if-exists=.env.local evals/handwriting/run.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },

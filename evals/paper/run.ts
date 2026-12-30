@@ -1,6 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { prepareZXingModule } from 'zxing-wasm/reader';
+import { writeFile } from 'node:fs/promises';
 import { scanSheet } from '@/application/scan-sheet';
 import type { Box, Point } from '@/domain/geometry';
 import { layoutSheet } from '@/domain/layout';
@@ -9,6 +7,7 @@ import { printSheet } from '@/domain/sheet';
 import { renderSheetSvg } from '@/infrastructure/sheet-svg';
 import { zxingCodeReader } from '@/infrastructure/zxing-code-reader';
 import { photograph, type Shot, type Stroke } from '../../test/integration/photo';
+import { compare, prepareCodes } from './compare';
 
 /** Simulated photos, from ordinary to hopeless. They find weak spots; they do not replace real paper. */
 const sheet = printSheet(mealRoute, 'ABCDEFGHJK', new Date('2027-01-05T15:00:00Z'));
@@ -139,23 +138,11 @@ const mixed = (seed: number): Shot => {
 };
 const MIXED = 60;
 
-const wasm = await readFile(createRequire(import.meta.url).resolve('zxing-wasm/reader/zxing_reader.wasm'));
-prepareZXingModule({ overrides: { wasmBinary: new Uint8Array(wasm).buffer } });
+await prepareCodes();
 const sheets = { find: () => Promise.resolve(sheet), save: () => Promise.resolve() };
 
-const look = async (shot: Shot, ink: readonly Stroke[], expected: ReadonlySet<string>) => {
-  const result = await scanSheet(await photograph(svg, ink, shot), zxingCodeReader, sheets);
-  if (result.status !== 'read') return { refused: result.status, missed: [], invented: [], asked: [] };
-  const seen = new Map(result.inked.map((cell) => [`${cell.rowId}/${cell.column.key}`, cell.verdict]));
-  return {
-    refused: null,
-    missed: [...expected].filter((cell) => !seen.has(cell)),
-    invented: [...seen]
-      .filter(([cell, verdict]) => !expected.has(cell) && verdict === 'marked')
-      .map(([cell]) => cell),
-    asked: [...seen].filter(([, verdict]) => verdict === 'unsure').map(([cell]) => cell),
-  };
-};
+const look = async (shot: Shot, ink: readonly Stroke[], expected: ReadonlySet<string>) =>
+  compare(await scanSheet(await photograph(svg, ink, shot), zxingCodeReader, sheets), expected);
 
 let silent = 0;
 const rows: string[] = [];
