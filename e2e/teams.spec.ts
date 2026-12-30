@@ -6,9 +6,10 @@ import { axe, fitsSmallPhone, status } from './helpers';
 test.skip(!localEndpoint(), 'Needs the local backend: aws amplifygen3 local run');
 test.afterAll(cleanUp);
 
-const createAccount = async (page: Page, tag: string) => {
+const createAccount = async (page: Page, tag: string, name = '') => {
   const { email, password } = newPerson(tag);
   await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByLabel(/^Name/).fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -20,7 +21,7 @@ test('two people share the records, and a merge never erases what the other one 
 }, testInfo) => {
   test.setTimeout(60_000);
   await office.goto('/');
-  await createAccount(office, 'office');
+  await createAccount(office, 'office', 'Ana');
   await expect(office.getByLabel('Name your team')).toBeVisible();
   await axe(office);
   await fitsSmallPhone(office);
@@ -76,8 +77,25 @@ test('two people share the records, and a merge never erases what the other one 
   await helper.reload();
   await expect(theirs).toHaveValue('Knock on the window');
   await expect(helper.getByLabel('Delivered, Ruth Abbott')).toBeChecked();
-  // Marks and text are shared. The picture is not: it would weigh far more than this.
-  expect(Math.max(...sent.map((body) => body.length))).toBeLessThan(10_000);
+  // Marks, text and the ink of five cells are shared. The picture of the page is not: it weighs far more.
+  expect(Math.max(...sent.map((body) => body.length))).toBeLessThan(25_000);
+
+  // The helper sees who merged it and the ink behind it, and undoes it without erasing a later change.
+  const meal = helper.getByLabel('Note for the next visit, Ruth Abbott');
+  await expect(meal).toHaveValue('Ring twice');
+  await theirs.fill('Moved to the back door');
+  await theirs.press('Tab');
+  await status(helper, 'Saved.');
+  await helper.getByText('What was merged').click();
+  await expect(helper.getByText(/, by Ana$/)).toBeVisible();
+  await expect(helper.getByRole('img', { name: /^Ink for Note/ })).toBeVisible();
+  await axe(helper);
+  await fitsSmallPhone(helper);
+  await helper.getByRole('button', { name: 'Undo this merge' }).press('Enter');
+  await status(helper, 'Undid 4 of 5 changes.');
+  await expect(helper.getByRole('heading', { name: /^Page / })).toBeFocused();
+  await expect(theirs).toHaveValue('Moved to the back door');
+  await expect(helper.getByLabel('Delivered, Ruth Abbott')).not.toBeChecked();
 
   // A second list sits next to the first, and the other person can open both.
   await office.getByText('Use your own list').click();
@@ -95,7 +113,7 @@ test('two people share the records, and a merge never erases what the other one 
   await helper.reload();
   await expect(helper.getByLabel('Returned, Saw')).toBeChecked();
   await helper.getByRole('combobox', { name: 'List' }).selectOption('Tuesday lunch round, North side');
-  await expect(theirs).toHaveValue('Knock on the window');
+  await expect(theirs).toHaveValue('Moved to the back door');
 
   await office.getByRole('button', { name: 'Sign out' }).click();
   await expect(office.getByText('This is the demo, and it stays in your browser.')).toBeVisible();

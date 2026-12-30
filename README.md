@@ -4,7 +4,7 @@
 
 **Try it: [inkmerge.amplify.app](https://inkmerge.amplify.app).** The demo needs no account.
 
-Built for the AWS _Amplify your Ideas_ competition. Status: iteration 6 of 8. See the [roadmap](docs/ROADMAP.md).
+Built for the AWS _Amplify your Ideas_ competition. Status: iteration 7 of 8. See the [roadmap](docs/ROADMAP.md).
 
 ## The problem
 
@@ -16,10 +16,14 @@ That is a merge conflict, and software has known how to handle those for decades
 
 1. **Print.** The page is a frozen copy of the records with a code in each corner and a dot beside every row.
 2. **Write.** Tick boxes and leave notes with any pen. No phone, account or training.
-3. **Photograph.** The browser finds the page, straightens it, and picks out only the cells with ink. The photo stays on the device.
+3. **Photograph.** The browser finds the page, straightens it, and picks out only the cells with ink. The photo stays on the device; a team keeps only a small picture of each mark.
 4. **Merge.** Each cell is compared three ways: what was printed, what the pen wrote, what the record says now. Changes on one side go through. Real conflicts wait for a person, next to a picture of the ink.
 
 If a teammate changes a record while you are checking the ink, nothing is overwritten: the new value comes back as a conflict to settle.
+
+**What was merged** lists every page that came back, who merged it and the ink behind each change. Undoing one puts back only what nobody has changed since ([ADR 11](docs/adr/0011-history-with-ink.md)).
+
+The app and the printed page speak English and Spanish.
 
 If the page is bent enough for a mark to land on the wrong person, Inkmerge asks for another photo.
 

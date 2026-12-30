@@ -3,7 +3,7 @@ import type { MovedCell } from '@/domain/cell-write';
 import type { Table } from '@/domain/sheet';
 import type { Backend } from './backend';
 import { httpHandwritingReader, readingsAvailable } from './http-handwriting-reader';
-import { cellValueOf, parseColumns, parseRow, parseSheet } from './sheet-json';
+import { cellValueOf, parseColumns, parseMerge, parseRow, parseSheet } from './sheet-json';
 
 export interface Team {
   readonly id: string;
@@ -87,11 +87,45 @@ export const teamSpace = (backend: Backend, teamId: string, listId: string): Spa
         writes: toJson(writes),
       });
       if (error) throw new BackendError(error);
-      return data.map((cell): MovedCell => ({
-        rowId: cell.row_id,
-        columnKey: cell.column_key,
-        current: cell.current_value === null ? null : cellValueOf(cell.current_value),
-      }));
+      return data.map(movedCell);
+    },
+  },
+  history: {
+    async recent(limit) {
+      const { data, error } = await backend
+        .from('merges')
+        .select('id, sheet_id, merged_at, merged_by, changes, undone_at, undone_by, kept')
+        .eq('round_id', listId)
+        .order('merged_at', { ascending: false })
+        .limit(limit);
+      if (error) throw new BackendError(error);
+      return data.map((merge) =>
+        parseMerge({
+          id: merge.id,
+          sheetId: merge.sheet_id,
+          mergedAt: merge.merged_at,
+          by: merge.merged_by,
+          changes: merge.changes,
+          undone:
+            merge.undone_at === null ? null : { at: merge.undone_at, by: merge.undone_by, kept: merge.kept },
+        }),
+      );
+    },
+    async merge(sheetId, changes) {
+      if (changes.length === 0) return [];
+      const { data, error } = await backend.rpc('merge_page', {
+        target_round: listId,
+        page: sheetId,
+        changes: toJson(changes),
+      });
+      if (error) throw new BackendError(error);
+      return data.map(movedCell);
+    },
+    async undo(id) {
+      const { data, error } = await backend.rpc('undo_merge', { target_merge: id });
+      if (error?.hint === 'already-undone') return null;
+      if (error) throw new BackendError(error);
+      return data.map((cell) => ({ rowId: cell.row_id, columnKey: cell.column_key }));
     },
   },
   sheets: {
@@ -119,6 +153,16 @@ export const teamSpace = (backend: Backend, teamId: string, listId: string): Spa
       if (error) throw new BackendError(error);
     },
   },
+});
+
+const movedCell = (cell: {
+  readonly row_id: string;
+  readonly column_key: string;
+  readonly current_value: unknown;
+}): MovedCell => ({
+  rowId: cell.row_id,
+  columnKey: cell.column_key,
+  current: cell.current_value === null ? null : cellValueOf(cell.current_value),
 });
 
 const accessToken = async (backend: Backend): Promise<string | null> => {

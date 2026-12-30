@@ -10,7 +10,7 @@ Submissions close January 15, 2027, 11:59 p.m. PT. Each iteration ends with `pnp
 | 4   | Preview and production deploys, CI with the real backend, uptime checks                 | Done                                                                             |
 | 5   | Real paper: several printers, phones, pens and lights. Tune thresholds on that evidence | Simulated photos done ([report](../evals/paper/REPORT.md)). Waits for real pages |
 | 6   | Your own tables: import a CSV, choose which columns the pen can fill, several pages     | Done                                                                             |
-| 7   | History: who merged what, the ink behind each value, undo. English and Spanish          |                                                                                  |
+| 7   | History with the ink behind each change, undo, English and Spanish                      | Done                                                                             |
 | 8   | Submission: article, video under 3 minutes, measured costs, final accessibility pass    |                                                                                  |
 
 ## Submission checklist

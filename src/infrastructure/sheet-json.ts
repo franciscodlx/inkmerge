@@ -1,3 +1,4 @@
+import type { CellRef, InkWrite, MergeEntry } from '@/domain/history';
 import type { CellValue, Column, ColumnKind, Row, Sheet, Table } from '@/domain/sheet';
 
 /**
@@ -11,9 +12,7 @@ export const parseTable = (json: unknown): Table => {
 
 export const parseSheet = (json: unknown): Sheet => {
   const { id, printedAt, table, part } = objectOf(json);
-  const at = textOf(printedAt);
-  if (Number.isNaN(Date.parse(at))) throw new TypeError('A page needs the date it was printed');
-  const sheet = { id: textOf(id), printedAt: at, table: parseTable(table) };
+  const sheet = { id: textOf(id), printedAt: dateOf(printedAt), table: parseTable(table) };
   return part === undefined ? sheet : { ...sheet, part: parsePart(part) };
 };
 
@@ -48,6 +47,50 @@ export const parseRow = (json: unknown): Row => {
 };
 
 export const cellValueOf = (json: unknown): CellValue => (typeof json === 'boolean' ? json : textOf(json));
+
+export const parseMerge = (json: unknown): MergeEntry => {
+  const { id, sheetId, mergedAt, by, changes, undone } = objectOf(json);
+  return {
+    id: textOf(id),
+    sheetId: textOf(sheetId),
+    mergedAt: dateOf(mergedAt),
+    by: nameOf(by),
+    changes: listOf(changes).map(parseInkWrite),
+    undone: undone === null ? null : parseUndone(undone),
+  };
+};
+
+const parseUndone = (json: unknown): NonNullable<MergeEntry['undone']> => {
+  const { at, by, kept } = objectOf(json);
+  return { at: dateOf(at), by: nameOf(by), kept: listOf(kept).map(parseCellRef) };
+};
+
+const parseCellRef = (json: unknown): CellRef => {
+  const { rowId, columnKey } = objectOf(json);
+  return { rowId: textOf(rowId), columnKey: textOf(columnKey) };
+};
+
+const parseInkWrite = (json: unknown): InkWrite => {
+  const { expected, value, ink } = objectOf(json);
+  return {
+    ...parseCellRef(json),
+    expected: cellValueOf(expected),
+    value: cellValueOf(value),
+    ink: inkOf(ink),
+  };
+};
+
+/** Only a picture held in the text itself. An address would tell its owner who looks at the history. */
+const inkOf = (json: unknown): string | null =>
+  typeof json === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/u.test(json) ? json : null;
+
+const nameOf = (json: unknown): string | null => (json === null ? null : textOf(json));
+
+const dateOf = (json: unknown): string => {
+  const at = textOf(json);
+  if (Number.isNaN(Date.parse(at))) throw new TypeError('Expected a date');
+  return at;
+};
 
 const KINDS: readonly ColumnKind[] = ['context', 'check', 'text'];
 

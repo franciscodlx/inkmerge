@@ -46,14 +46,14 @@ describe('who can see and change what', () => {
       { rowId: 'r1', columnKey: 'note', current: null },
     ]);
     await expect(outside.sheets.save([newSheet()])).rejects.toThrow();
-    for (const table of ['teams', 'team_members', 'rounds', 'records', 'sheets'] as const) {
+    for (const table of ['teams', 'team_members', 'rounds', 'records', 'sheets', 'merges'] as const) {
       expect((await ben.from(table).select('*')).data).toEqual([]);
     }
   });
 
   it('refuses everything to somebody who is not signed in', async () => {
     const nobody = visitor();
-    for (const table of ['teams', 'team_members', 'rounds', 'records', 'sheets'] as const) {
+    for (const table of ['teams', 'team_members', 'rounds', 'records', 'sheets', 'merges'] as const) {
       expect((await nobody.from(table).select('*')).error?.code).toBe('42501');
     }
     await expect(createTeam(nobody, teamName('Nobody'), mealRoute)).rejects.toMatchObject({ code: '42501' });
@@ -115,11 +115,78 @@ describe('who can see and change what', () => {
     });
   });
 
+  it('shows who merged, and lets nobody outside read or undo it', async () => {
+    const shared = await startTeam(ana, 'History');
+    const space = open(ana, shared);
+    const sheet = newSheet();
+    await space.sheets.save([sheet]);
+    const change = { ...ring('Ring once')[0]!, ink: null };
+    await space.history.merge(sheet.id, [change]);
+    const [entry] = await space.history.recent(1);
+    expect(entry?.by).toBe('ana');
+
+    const outside = open(ben, shared);
+    expect(await outside.history.recent(10)).toEqual([]);
+    await expect(outside.history.undo(entry!.id)).rejects.toMatchObject({ code: '42501' });
+    await expect(outside.history.merge(sheet.id, [change])).rejects.toMatchObject({ code: '42501' });
+    // Nobody rewrites history by hand, not even a member.
+    expect((await ana.from('merges').update({ merged_by: 'ben' }).eq('id', entry!.id)).error?.code).toBe(
+      '42501',
+    );
+    expect((await ana.from('merges').delete().eq('id', entry!.id)).error?.code).toBe('42501');
+
+    await joinTeam(ben, shared.inviteCode);
+    const both = await Promise.all([space.history.undo(entry!.id), outside.history.undo(entry!.id)]);
+    expect(both).toContainEqual([]);
+    expect(both).toContain(null);
+  });
+
+  it('never shows the start of an email address as a name', async () => {
+    const gil = await signedIn('gil', (email) => email.split('@')[0]!);
+    const space = open(gil, await startTeam(gil, 'Unnamed'));
+    const sheet = newSheet();
+    await space.sheets.save([sheet]);
+    await space.history.merge(sheet.id, [{ ...ring('Ring once')[0]!, ink: null }]);
+    expect((await space.history.recent(1))[0]?.by).toBeNull();
+  });
+
+  it('refuses a page of another list, and ink that is not a small picture', async () => {
+    const shared = await startTeam(ana, 'Ink');
+    const listId = await addList(ana, shared.id, mealRoute);
+    const sheet = newSheet();
+    await open(ana, shared).sheets.save([sheet]);
+    const change = { ...ring('Ring once')[0]!, ink: null as string | null };
+    await expect(teamSpace(ana, shared.id, listId).history.merge(sheet.id, [change])).rejects.toMatchObject({
+      code: '42501',
+    });
+    for (const ink of ['https://example.com/spy.png', `data:image/png;base64,${'A'.repeat(12_000)}`]) {
+      await expect(open(ana, shared).history.merge(sheet.id, [{ ...change, ink }])).rejects.toMatchObject({
+        hint: 'bad-ink',
+      });
+    }
+  });
+
+  it('keeps the last 50 merges of a list', async () => {
+    const eva = await signedIn('eva');
+    const space = open(eva, await startTeam(eva, 'Many'));
+    const sheet = newSheet();
+    await space.sheets.save([sheet]);
+    for (let i = 0, expected = 'Ring twice'; i < 52; i++) {
+      const value = `Note ${i}`;
+      await space.history.merge(sheet.id, [{ rowId: 'r1', columnKey: 'note', expected, value, ink: null }]);
+      expected = value;
+    }
+    const all = await space.history.recent(100);
+    expect(all).toHaveLength(50);
+    expect(all.at(-1)?.changes[0]?.value).toBe('Note 2');
+  });
+
   it('stops at 20 lists for each team', async () => {
-    const full = await startTeam(ana, 'Full');
+    const finn = await signedIn('finn');
+    const full = await startTeam(finn, 'Full');
     const small = { ...mealRoute, rows: mealRoute.rows.slice(0, 1) };
-    await Promise.all(Array.from({ length: 19 }, () => addList(ana, full.id, small)));
-    await expect(addList(ana, full.id, small)).rejects.toMatchObject({ hint: 'list-limit' });
+    await Promise.all(Array.from({ length: 19 }, () => addList(finn, full.id, small)));
+    await expect(addList(finn, full.id, small)).rejects.toMatchObject({ hint: 'list-limit' });
   });
 
   it('stops at 5 teams for each person', async () => {

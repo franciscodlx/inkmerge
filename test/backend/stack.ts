@@ -28,10 +28,13 @@ export const newPerson = (tag: string) => {
 export const visitor = (): Backend => createClient<Database>(requireEndpoint(), LOCAL_KEY);
 
 /** In Node every client keeps its own session, so each one is a different person. */
-export const signedIn = async (tag: string): Promise<Backend> => {
+export const signedIn = async (
+  tag: string,
+  nameFrom: (email: string) => string = () => tag,
+): Promise<Backend> => {
   const client = visitor();
   const { email, password } = newPerson(tag);
-  const up = await client.auth.signUp.email({ email, password, name: tag });
+  const up = await client.auth.signUp.email({ email, password, name: nameFrom(email) });
   if (up.error) throw new Error(up.error.message);
   const session = await client.auth.signIn.email({ email, password });
   if (session.error) throw new Error(session.error.message);

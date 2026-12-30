@@ -5,50 +5,66 @@ import { type ScanResult, scanSheet } from '@/application/scan-sheet';
 import { type CellWrite, putWrites } from '@/domain/cell-write';
 import { pagesFor } from '@/domain/own-list';
 import { printList } from '@/domain/print-list';
+import type { MergeEntry } from '@/domain/history';
 import { cellOf, type Sheet, type Table } from '@/domain/sheet';
 import { sheetIdFrom } from '@/domain/sheet-code';
 import { photoFromFile, prepareCodeReader } from '@/infrastructure/browser-photo';
 import { downloadCsv } from '@/infrastructure/csv-file';
+import { inkPicture } from '@/infrastructure/ink-picture';
 import { renderSheetSvg } from '@/infrastructure/sheet-svg';
 import { zxingCodeReader } from '@/infrastructure/zxing-code-reader';
+import { cellNames, History } from './history';
+import { type Say, SILENCE, useSaying, useWords } from './language';
 import { OwnList } from './own-list';
 import { RecordsTable } from './records-table';
 import { Review } from './review';
+import type { Words } from './words/en';
 import { WritingDesk } from './writing-desk';
 
 type Scan = Extract<ScanResult, { status: 'read' }>;
+
+/** A page as it was made. Its drawing does not follow the language afterwards: paper cannot. */
+interface Issued {
+  readonly sheet: Sheet;
+  readonly svg: string;
+}
 
 interface Props {
   readonly space: Space;
   /** What to show before the first load, when it is known. */
   readonly initial?: Table;
   /** Said on arrival, when a person's own action brought them to this list. */
-  readonly arrival?: string | undefined;
+  readonly arrival?: Say | undefined;
   readonly lists?: ReactNode;
+  /** One person's demo, kept in this browser. */
+  readonly solo?: boolean;
   readonly newListEffect: string;
   /** Resolves to what went wrong, or to null. */
-  readonly onNewList: (list: Table) => Promise<string | null>;
+  readonly onNewList: (list: Table) => Promise<Say | null>;
   readonly onStartOver?: () => void;
 }
 
-const UNREACHABLE = 'The records could not be reached. Check your connection and try again.';
+const UNREACHABLE: Say = (words) => words.unreachable;
 
 export const Workspace = ({
   space,
   initial,
   arrival,
   lists,
+  solo = false,
   newListEffect,
   onNewList,
   onStartOver,
 }: Props) => {
+  const words = useWords();
   const [table, setTable] = useState(initial ?? null);
-  const [sheets, setSheets] = useState<readonly Sheet[]>([]);
+  const [sheets, setSheets] = useState<readonly Issued[]>([]);
   const [onDesk, setOnDesk] = useState(0);
   /** Pages that were read and wait to be merged. The first one is on screen. */
   const [scans, setScans] = useState<readonly Scan[]>([]);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(arrival ?? '');
+  const [message, setMessage] = useSaying(arrival);
+  const [revision, setRevision] = useState(0);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const recordsHeading = useRef<HTMLHeadingElement>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -65,6 +81,7 @@ export const Workspace = ({
       inTurn(async () => {
         const now = await space.records.load();
         setTable(now);
+        setRevision((count) => count + 1);
         return now;
       }),
     [inTurn, space],
@@ -83,7 +100,7 @@ export const Workspace = ({
       document.removeEventListener('visibilitychange', show);
       window.removeEventListener('focus', show);
     };
-  }, [refresh]);
+  }, [refresh, setMessage]);
   const [scan] = scans;
   useEffect(() => {
     if (scan) reviewHeading.current?.focus();
@@ -94,7 +111,7 @@ export const Workspace = ({
     if (loaded && arrival) recordsHeading.current?.focus();
   }, [loaded, arrival]);
 
-  const save = async (writes: readonly CellWrite[], saved: string): Promise<void> => {
+  const save = async (writes: readonly CellWrite[], saved: Say): Promise<void> => {
     setTable((now) => now && putWrites(now, writes));
     try {
       const moved = await inTurn(async () => {
@@ -107,11 +124,9 @@ export const Workspace = ({
         return;
       }
       await refresh();
-      setMessage(
-        'Someone else changed that first, so yours was not saved. The table shows what it says now.',
-      );
+      setMessage(({ records }) => records.movedFirst);
     } catch {
-      setMessage('Your change was not saved. Check your connection and try again.');
+      setMessage(({ records }) => records.notSaved);
       await refresh().catch(() => undefined);
     }
   };
@@ -123,10 +138,10 @@ export const Workspace = ({
       const now = await refresh();
       const next = printList(now, () => sheetIdFrom(crypto.getRandomValues(new Uint8Array(10))), new Date());
       await space.sheets.save(next);
-      setSheets(next);
+      setSheets(next.map((sheet) => ({ sheet, svg: renderSheetSvg(sheet, words.paper) })));
       setOnDesk(0);
       setScans([]);
-      setMessage(next.length === 1 ? `Page ${next[0]?.id} is ready.` : `${next.length} pages are ready.`);
+      setMessage(({ records }) => records.ready(next.length, next[0]?.id ?? ''));
     } catch {
       setMessage(UNREACHABLE);
     } finally {
@@ -137,10 +152,10 @@ export const Workspace = ({
   const read = async (loads: readonly (() => Photo | Promise<Photo>)[]): Promise<void> => {
     setBusy(true);
     setScans([]);
-    setMessage(loads.length === 1 ? 'Reading the page…' : `Reading ${loads.length} pictures…`);
+    setMessage(({ back }) => back.reading(loads.length));
     try {
       const found = new Map<string, Scan>();
-      const problems: string[] = [];
+      const problems: Say[] = [];
       // One at a time: a phone could not hold many full photos in memory.
       for (const load of loads) {
         const photo = await Promise.resolve()
@@ -149,14 +164,14 @@ export const Workspace = ({
         const result = photo && (await scanSheet(photo, zxingCodeReader, space.sheets));
         // The same page twice counts once, and the last picture wins.
         if (result?.status === 'read') found.set(result.sheet.id, result);
-        else problems.push(result ? explain(result) : NOT_A_PICTURE);
+        else problems.push(({ back }) => (result ? explain(result, back) : back.notAPicture));
       }
       const pages = [...found.values()].sort((a, b) => numberOf(a.sheet) - numberOf(b.sheet));
       if (pages.length > 0) {
         await refresh();
         setScans(pages);
       }
-      setMessage(report(pages, problems, loads.length));
+      setMessage((now) => report(now, pages, problems, loads.length));
     } catch {
       setMessage(UNREACHABLE);
     } finally {
@@ -164,20 +179,39 @@ export const Workspace = ({
     }
   };
 
-  const merge = async (writes: readonly CellWrite[]): Promise<void> => {
+  const merge = async ({ sheet, inked }: Scan, writes: readonly CellWrite[]): Promise<void> => {
     setBusy(true);
+    const changes = writes.map((write) => {
+      const cell = inked.find(({ rowId, column }) => rowId === write.rowId && column.key === write.columnKey);
+      return { ...write, ink: cell ? inkPicture(cell.ink) : null };
+    });
     try {
-      const moved = await inTurn(() => space.records.write(writes));
+      const moved = await inTurn(() => space.history.merge(sheet.id, changes));
       await refresh();
       if (moved.length > 0) {
-        setMessage('The records changed while you were checking. Nothing was written yet: look again.');
+        setMessage(({ review }) => review.movedMeanwhile);
         return;
       }
       setScans(scans.slice(1));
       const left = scans.length - 1;
-      setMessage(
-        `Merged. ${writes.length} ${writes.length === 1 ? 'change' : 'changes'} written to the records.${left > 0 ? ` ${left} more to check.` : ''}`,
-      );
+      setMessage(({ review }) => review.merged(writes.length, left));
+    } catch {
+      setMessage(UNREACHABLE);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async ({ id, changes }: MergeEntry): Promise<void> => {
+    setBusy(true);
+    try {
+      const kept = await inTurn(() => space.history.undo(id));
+      const now = await refresh();
+      setMessage(({ history }) => {
+        if (!kept) return history.already;
+        const undone = history.undone(changes.length - kept.length, changes.length);
+        return kept.length === 0 ? undone : `${undone} ${history.kept(cellNames(now, kept), kept.length)}`;
+      });
     } catch {
       setMessage(UNREACHABLE);
     } finally {
@@ -187,11 +221,11 @@ export const Workspace = ({
 
   if (!table) {
     return (
-      <section aria-label="Records">
-        <p role="status">{message || 'Loading the records…'}</p>
+      <section aria-label={words.records.label}>
+        <p role="status">{message || words.records.loading}</p>
         {message && (
           <button type="button" onClick={() => void refresh().catch(() => setMessage(UNREACHABLE))}>
-            Try again
+            {words.records.tryAgain}
           </button>
         )}
       </section>
@@ -200,7 +234,7 @@ export const Workspace = ({
 
   const addNewList = async (list: Table): Promise<void> => {
     setBusy(true);
-    setMessage('Opening your list…');
+    setMessage(({ lists: say }) => say.opening);
     const problem = await onNewList(list);
     // When it worked, this list has already made way for the new one.
     if (problem) setMessage(problem);
@@ -210,36 +244,33 @@ export const Workspace = ({
   const phoneCalls = officeChanges(table);
   const isExample = phoneCalls.length > 0;
   const pages = pagesFor(table.rows.length);
-  const sheet = sheets[onDesk];
+  const issued = sheets[onDesk];
+  const sheet = issued?.sheet;
 
   return (
     <>
       <section aria-labelledby="records">
         <h2 id="records" ref={recordsHeading} tabIndex={-1}>
-          1. Print the records
+          {words.records.heading}
         </h2>
-        <p>
-          {isExample
-            ? 'This is today’s delivery round. Change anything you like, then make a page for the volunteer.'
-            : 'Change anything you like, then make the pages to take along.'}
-        </p>
+        <p>{isExample ? words.records.exampleLead : words.records.lead}</p>
         {lists}
-        <RecordsTable table={table} onEdit={(write) => void save([write], 'Saved.')} />
+        <RecordsTable table={table} onEdit={(write) => void save([write], ({ records }) => records.saved)} />
         <div className="actions">
           <button type="button" className="primary" disabled={busy} onClick={() => void issue()}>
-            {pages === 1 ? 'Make the page' : `Make ${pages} pages`}
+            {words.records.make(pages)}
           </button>
           {sheet && (
             <button type="button" onClick={() => window.print()}>
-              {sheets.length === 1 ? `Print page ${sheet.id}` : `Print ${sheets.length} pages`}
+              {words.records.print(sheets.length, sheet.id)}
             </button>
           )}
-          <button type="button" onClick={() => downloadCsv(table)}>
-            Download as CSV
+          <button type="button" onClick={() => downloadCsv(table, words.ownList)}>
+            {words.records.download}
           </button>
           {onStartOver && (
             <button type="button" onClick={onStartOver}>
-              Start the demo over
+              {words.records.startOver}
             </button>
           )}
         </div>
@@ -247,30 +278,20 @@ export const Workspace = ({
       </section>
 
       <section aria-labelledby="return">
-        <h2 id="return">2. Bring the page back</h2>
-        {sheet && !isExample && (
-          <p>Keep editing the table above while the paper is out. Both sides are compared when it returns.</p>
-        )}
+        <h2 id="return">{words.back.heading}</h2>
+        {sheet && !isExample && <p>{words.back.lead}</p>}
         {sheet && isExample && (
           <>
-            <p>
-              The page is out on the road and the phone rings. Edit the table above, or let us make two
-              changes the volunteer cannot know about.
-            </p>
+            <p>{words.back.exampleLead}</p>
             <div className="actions">
-              <button
-                type="button"
-                onClick={() =>
-                  void save(phoneCalls, 'Changed the note for Ines Carvalho and the meal for Joan Petrie.')
-                }
-              >
-                Make two office changes
+              <button type="button" onClick={() => void save(phoneCalls, ({ back }) => back.officeDone)}>
+                {words.back.office}
               </button>
             </div>
           </>
         )}
         <label className="file">
-          Photograph the printed page, or choose pictures of one or more pages
+          {words.back.photo}
           <input
             type="file"
             accept="image/*"
@@ -283,24 +304,25 @@ export const Workspace = ({
             }}
           />
         </label>
-        {sheet && (
+        {issued && (
           <>
-            <p>No printer? Write on the page here. It goes through the same reader as a photo.</p>
+            <p>{words.back.noPrinter}</p>
             {sheets.length > 1 && (
               <label className="pick">
-                Page to write on
+                {words.back.pickPage}
                 <select value={onDesk} onChange={(event) => setOnDesk(Number(event.target.value))}>
-                  {sheets.map(({ id }, i) => (
+                  {sheets.map(({ sheet: { id } }, i) => (
                     <option key={id} value={i}>
-                      Page {i + 1} of {sheets.length}
+                      {words.back.pageOf(i + 1, sheets.length)}
                     </option>
                   ))}
                 </select>
               </label>
             )}
             <WritingDesk
-              key={sheet.id}
-              sheet={sheet}
+              key={issued.sheet.id}
+              sheet={issued.sheet}
+              svg={issued.svg}
               busy={busy}
               onRead={(photo) => void read([() => photo])}
             />
@@ -315,13 +337,10 @@ export const Workspace = ({
       {scan && (
         <section aria-labelledby="review">
           <h2 id="review" ref={reviewHeading} tabIndex={-1}>
-            3. Merge the ink
+            {words.review.heading}
           </h2>
           {scan.sheet.part && (
-            <p>
-              Page {scan.sheet.part.number} of {scan.sheet.part.of}
-              {scans.length > 1 && `, and ${scans.length - 1} more to check after this one`}.
-            </p>
+            <p>{words.review.place(scan.sheet.part.number, scan.sheet.part.of, scans.length - 1)}</p>
           )}
           <Review
             key={scan.sheet.id}
@@ -330,15 +349,24 @@ export const Workspace = ({
             current={table}
             busy={busy}
             handwriting={space.handwriting}
-            onMerge={(writes) => void merge(writes)}
+            shared={!solo}
+            onMerge={(writes) => void merge(scan, writes)}
           />
         </section>
       )}
+      <History
+        history={space.history}
+        table={table}
+        revision={revision}
+        solo={solo}
+        busy={busy}
+        onUndo={undo}
+      />
       {sheets.length > 0 && (
         <div
           className="paper"
           aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: sheets.map(renderSheetSvg).join('') }}
+          dangerouslySetInnerHTML={{ __html: sheets.map(({ svg }) => svg).join('') }}
         />
       )}
     </>
@@ -358,34 +386,29 @@ const officeChanges = (table: Table): readonly CellWrite[] =>
     return row && column ? [{ rowId, columnKey, expected: cellOf(row, column), value }] : [];
   });
 
-const NOT_A_PICTURE = 'That file could not be opened as a picture. Use a JPEG or PNG photo of the page.';
-
 const numberOf = (sheet: Sheet): number => sheet.part?.number ?? 1;
 
-const report = (pages: readonly Scan[], problems: readonly string[], pictures: number): string => {
+const report = (words: Words, pages: readonly Scan[], problems: readonly Say[], pictures: number): string => {
   const [page] = pages;
-  const [problem] = problems;
-  if (pictures === 1) return page ? explain(page) : (problem ?? '');
-  const read = `Read ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}.`;
-  if (!problem) return read;
-  return `${read} ${problems.length} of ${pictures} pictures could not be used. ${problem}`;
+  const problem = (problems[0] ?? SILENCE)(words);
+  if (pictures === 1) return page ? explain(page, words.back) : problem;
+  const read = words.back.readMany(pages.length);
+  return problem ? `${read} ${words.back.unusable(problems.length, pictures)} ${problem}` : read;
 };
 
-const CORNER_NAMES = { A: 'top left', B: 'top right', C: 'bottom right', D: 'bottom left' } as const;
-
-const explain = (result: ScanResult): string => {
+const explain = (result: ScanResult, words: Words['back']): string => {
   switch (result.status) {
     case 'read':
-      return `Read page ${result.sheet.id}.`;
+      return words.read(result.sheet.id);
     case 'no-markers':
-      return 'No Inkmerge page in this picture. Fit the whole page in the frame, with its square codes in the corners.';
+      return words.noMarkers;
     case 'too-few-markers':
-      return `Take it again with these corners in view: ${result.missing.map((corner) => CORNER_NAMES[corner]).join(', ')}.`;
+      return words.missing(result.missing.map((corner) => words.corners[corner]).join(', '));
     case 'several-sheets':
-      return 'There is more than one page in this picture. Photograph them one at a time.';
+      return words.several;
     case 'unknown-sheet':
-      return `Page ${result.sheetId} was not made from this list. Open the list, or the team, that printed it.`;
+      return words.unknown(result.sheetId);
     case 'not-flat':
-      return 'The page is bent or folded, so a mark could land on the wrong person. Lay it flat and take it again.';
+      return words.notFlat;
   }
 };

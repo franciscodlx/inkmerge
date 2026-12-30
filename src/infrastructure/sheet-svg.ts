@@ -11,11 +11,29 @@ const TEXT_PADDING = 2;
 /** What fits between the two top codes at the size of the title. */
 const TITLE_LETTERS = 48;
 
+export interface PaperWords {
+  readonly locale: string;
+  readonly page: string;
+  readonly of: string;
+  readonly code: string;
+  readonly printed: string;
+  readonly instruction: string;
+}
+
+const ENGLISH: PaperWords = {
+  locale: 'en-US',
+  page: 'Page',
+  of: 'of',
+  code: 'code',
+  printed: 'printed',
+  instruction: 'Tick a box or write below the dotted line. Leave the rest blank.',
+};
+
 /** The page to print, in millimetres. Pure text output: the same bytes in a browser, a test or a server. */
-export const renderSheetSvg = (sheet: Sheet): string => {
+export const renderSheetSvg = (sheet: Sheet, words: PaperWords = ENGLISH): string => {
   const layout = layoutSheet(sheet.table);
   const rows = new Map(sheet.table.rows.map((row) => [row.id, row]));
-  const printed = new Date(sheet.printedAt).toLocaleString('en-US', {
+  const printed = new Date(sheet.printedAt).toLocaleString(words.locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'UTC',
@@ -25,12 +43,12 @@ export const renderSheetSvg = (sheet: Sheet): string => {
     ...CORNERS.map((corner) => qr(encodeMarker({ sheetId: sheet.id, corner }), layout.markers[corner])),
     text(wrap(sheet.table.title, TITLE_LETTERS * 1.65, 1)[0] ?? '', 36, 20, 6, 'font-weight="700"'),
     text(
-      `Page ${sheet.part ? `${sheet.part.number} of ${sheet.part.of}, code ` : ''}${sheet.id}, printed ${printed} UTC`,
+      `${words.page} ${sheet.part ? `${sheet.part.number} ${words.of} ${sheet.part.of}, ${words.code} ` : ''}${sheet.id}, ${words.printed} ${printed} UTC`,
       36,
       26.5,
       3.2,
     ),
-    text('Tick a box or write below the dotted line. Leave the rest blank.', 36, 33, 3.6),
+    text(words.instruction, 36, 33, 3.6),
     ...layout.headers.flatMap(({ column, box }) => [
       `<rect ${place(box)} fill="#fff" stroke="${FRAME}" stroke-width=".3"/>`,
       ...wrap(column.title, box.width - 2 * TEXT_PADDING, 2).map((line, i, { length }) =>

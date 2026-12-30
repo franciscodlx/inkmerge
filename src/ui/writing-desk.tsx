@@ -4,7 +4,7 @@ import type { Photo } from '@/application/ports';
 import { layoutSheet } from '@/domain/layout';
 import type { Sheet } from '@/domain/sheet';
 import { CANVAS_SCALE, contextOf, drawSheet, photoFromCanvas } from '@/infrastructure/browser-photo';
-import { renderSheetSvg } from '@/infrastructure/sheet-svg';
+import { useWords } from './language';
 
 const INK = '#1f3fa8';
 
@@ -19,18 +19,21 @@ const EXAMPLE: Readonly<Record<string, string>> = {
 
 interface Props {
   readonly sheet: Sheet;
+  /** The same drawing that goes to the printer. */
+  readonly svg: string;
   readonly busy: boolean;
   readonly onRead: (photo: Photo) => void;
 }
 
 /** The page on screen, for people without a printer. What is drawn here goes through the same reader as a photo. */
-export const WritingDesk = ({ sheet, busy, onRead }: Props) => {
+export const WritingDesk = ({ sheet, svg, busy, onRead }: Props) => {
+  const { back } = useWords();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
 
   const reset = useCallback(async () => {
-    if (canvasRef.current) await drawSheet(canvasRef.current, renderSheetSvg(sheet));
-  }, [sheet]);
+    if (canvasRef.current) await drawSheet(canvasRef.current, svg);
+  }, [svg]);
   useEffect(() => void reset(), [reset]);
 
   const at = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -73,20 +76,20 @@ export const WritingDesk = ({ sheet, busy, onRead }: Props) => {
       <div className="actions">
         {hasExample && (
           <button type="button" className="primary" disabled={busy} onClick={() => void fillIn()}>
-            Fill in an example and read it
+            {back.fillIn}
           </button>
         )}
         <button type="button" disabled={busy} onClick={read}>
-          Read what I wrote
+          {back.readMine}
         </button>
         <button type="button" disabled={busy} onClick={() => void reset()}>
-          Clear the pen
+          {back.clear}
         </button>
       </div>
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`Page ${sheet.id}. Draw on it with a mouse, finger or stylus, or use the example button.`}
+        aria-label={back.canvas(sheet.id)}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           last.current = at(event);

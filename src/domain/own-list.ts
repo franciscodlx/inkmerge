@@ -33,7 +33,18 @@ export type ListProblem = 'too-wide' | 'nothing-to-write';
 const YES = /^(?:yes|y|true|1|x|✓|✔|done|s[ií])$/iu;
 const NO = /^(?:no|n|false|0|-)?$/iu;
 
-export const draftList = (cells: readonly (readonly string[])[]): ListDraft | FileProblem => {
+/** What to call what the file left without a name. */
+export interface Unnamed {
+  readonly row: (number: number) => string;
+  readonly column: (number: number) => string;
+}
+
+const UNNAMED: Unnamed = { row: (number) => `Row ${number}`, column: (number) => `Column ${number}` };
+
+export const draftList = (
+  cells: readonly (readonly string[])[],
+  unnamed: Unnamed = UNNAMED,
+): ListDraft | FileProblem => {
   const [header, ...body] = cells;
   if (!header || body.length === 0) return { problem: 'no-rows' };
   if (body.length > MAX_RECORDS) return { problem: 'too-many-rows', rows: body.length };
@@ -46,7 +57,7 @@ export const draftList = (cells: readonly (readonly string[])[]): ListDraft | Fi
   const rows = body.map((row, at) =>
     Array.from({ length: width }, (_, i) => {
       const value = row[i] ?? '';
-      if (i === 0) return value || `Row ${at + 1}`;
+      if (i === 0) return value || unnamed.row(at + 1);
       return value.replace(/\s*\n\s*/gu, ', ');
     }),
   );
@@ -55,7 +66,7 @@ export const draftList = (cells: readonly (readonly string[])[]): ListDraft | Fi
     const canTick = i > 0 && values.every((value) => YES.test(value) || NO.test(value));
     const sample = values.find(Boolean) ?? '';
     return {
-      title: tidy(header[i] ?? '').slice(0, 60) || `Column ${i + 1}`,
+      title: tidy(header[i] ?? '').slice(0, 60) || unnamed.column(i + 1),
       canTick,
       sample: sample.split('\n')[0] ?? '',
       use: i === 0 || !canTick ? 'context' : sample ? 'check' : 'text',
@@ -97,12 +108,15 @@ export const buildList = (title: string, { columns, rows }: ListDraft): Table | 
 export const pagesFor = (rows: number): number => Math.ceil(rows / MAX_ROWS);
 
 /** The records as rows of text, header first: what a person takes back to their own spreadsheet. */
-export const listAsText = (table: Table): readonly (readonly string[])[] => [
+export const listAsText = (
+  table: Table,
+  { yes, no }: { readonly yes: string; readonly no: string } = { yes: 'yes', no: 'no' },
+): readonly (readonly string[])[] => [
   table.columns.map((column) => column.title),
   ...table.rows.map((row) =>
     table.columns.map((column) => {
       const value = cellOf(row, column);
-      return typeof value === 'boolean' ? (value ? 'yes' : 'no') : value;
+      return typeof value === 'boolean' ? (value ? yes : no) : value;
     }),
   ),
 ];

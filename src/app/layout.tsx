@@ -6,7 +6,6 @@ import './globals.css';
 const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], variable: '--font' });
 
 export const metadata: Metadata = {
-  title: 'Inkmerge: your clipboard is a branch',
   description:
     'Print live records, write on them with a pen, photograph the page, and merge the ink back without losing what changed meanwhile.',
 };

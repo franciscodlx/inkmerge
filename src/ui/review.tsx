@@ -14,6 +14,8 @@ import {
 } from '@/domain/merge';
 import { type CellValue, cellOf, type Sheet, type Table, tidy } from '@/domain/sheet';
 import { Crop } from './crop';
+import { showValue } from './history';
+import { useSaying, useWords } from './language';
 import { Plies } from './plies';
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
   readonly current: Table;
   readonly busy: boolean;
   readonly handwriting: HandwritingReader | null;
+  /** Teammates will see the ink, so say so before it leaves this device. */
+  readonly shared: boolean;
   readonly onMerge: (writes: readonly CellWrite[]) => void;
 }
 
@@ -35,10 +39,11 @@ interface Decision {
 type Hint = 'suggested' | 'unclear';
 
 const idOf = (cell: InkedCell): string => cellId({ rowId: cell.rowId, columnKey: cell.column.key });
-const show = (value: CellValue): string =>
-  value === true ? 'Ticked' : value === false ? 'Empty box' : value || 'Nothing';
 
-export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Props) => {
+export const Review = ({ sheet, inked, current, busy, handwriting, shared, onMerge }: Props) => {
+  const words = useWords();
+  const say = words.review;
+  const show = (value: CellValue): string => showValue(value, words);
   // A clear tick is read as a tick. Handwriting and faint marks wait for a person.
   const [readings, setReadings] = useState<ReadonlyMap<string, CellValue>>(
     () =>
@@ -51,7 +56,8 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
     latest.current = readings;
   }, [readings]);
   const [hints, setHints] = useState<ReadonlyMap<string, Hint>>(new Map());
-  const [helper, setHelper] = useState({ working: false, message: '' });
+  const [asking, setAsking] = useState(false);
+  const [answer, setAnswer] = useSaying();
   const [decisions, setDecisions] = useState<ReadonlyMap<string, Decision>>(new Map());
 
   const texts = inked.filter((cell) => cell.column.kind === 'text');
@@ -62,7 +68,8 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
     setHints((now) => new Map([...now].filter(([candidate]) => candidate !== id)));
 
   const suggest = async (reader: HandwritingReader): Promise<void> => {
-    setHelper({ working: true, message: `Reading ${blank.length} ${plural(blank.length, 'note')}…` });
+    setAsking(true);
+    setAnswer(({ review }) => review.readingNotes(blank.length));
     const answers = await Promise.all(
       blank.map(async (cell) => ({ id: idOf(cell), reading: await reader.read(cell.ink) })),
     );
@@ -86,14 +93,10 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
       return next;
     });
     const failure = answers.find(({ reading: { status } }) => status === 'limit' || status === 'unavailable');
-    setHelper({
-      working: false,
-      message:
-        failure?.reading.status === 'limit'
-          ? 'Today’s readings are used up. Type the notes that are left.'
-          : failure
-            ? 'The handwriting could not be read right now. Type the notes that are left.'
-            : `${read.size} of ${answers.length} ${plural(answers.length, 'note')} read. Check each one against its picture.`,
+    setAsking(false);
+    setAnswer(({ review }) => {
+      if (!failure) return review.notesRead(read.size, answers.length);
+      return failure.reading.status === 'limit' ? review.usedUp : review.cannotRead;
     });
   };
 
@@ -124,24 +127,20 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
 
   return (
     <div className="review">
-      <p>
-        {inked.length === 0
-          ? 'Nobody wrote on this page, so there is nothing to merge.'
-          : `The pen left ${inked.length} ${inked.length === 1 ? 'mark' : 'marks'}. Check each one against its picture.`}
-      </p>
+      <p>{inked.length === 0 ? say.nothing : say.marks(inked.length)}</p>
       {handwriting && texts.length > 0 && (
         <div className="actions">
           <button
             type="button"
-            aria-disabled={helper.working || blank.length === 0}
+            aria-disabled={asking || blank.length === 0}
             onClick={() => {
-              if (!helper.working && blank.length > 0) void suggest(handwriting);
+              if (!asking && blank.length > 0) void suggest(handwriting);
             }}
           >
-            Read the handwriting
+            {say.readInk}
           </button>
-          <p>Sends only the pictures of the notes.</p>
-          <p role="status">{helper.message}</p>
+          <p>{say.readInkHelp}</p>
+          <p role="status">{answer}</p>
         </div>
       )}
       <ul className="people">
@@ -154,11 +153,13 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
                 .filter((stale) => stale.rowId === row.id)
                 .map((stale) => (
                   <p key={stale.columnKey} className="stale">
-                    The page said “{show(stale.printed)}” for{' '}
-                    {sheet.table.columns
-                      .find((column) => column.key === stale.columnKey)
-                      ?.title.toLowerCase()}
-                    . It is now “{show(stale.current)}”.
+                    {say.stale(
+                      show(stale.printed),
+                      sheet.table.columns
+                        .find((column) => column.key === stale.columnKey)
+                        ?.title.toLowerCase() ?? stale.columnKey,
+                      show(stale.current),
+                    )}
                   </p>
                 ))}
               {inked
@@ -201,17 +202,18 @@ export const Review = ({ sheet, inked, current, busy, handwriting, onMerge }: Pr
             disabled={busy || waiting > 0 || unread > 0 || unchecked > 0}
             onClick={() => onMerge(writes)}
           >
-            Merge into the records
+            {say.merge}
           </button>
           <p role="status">
             {unread > 0
-              ? `Type what ${unread} handwritten ${unread === 1 ? 'note says' : 'notes say'} to continue.`
+              ? say.typeNotes(unread)
               : unchecked > 0
-                ? `Check ${unchecked} suggested ${plural(unchecked, 'note')} to continue.`
+                ? say.checkNotes(unchecked)
                 : waiting > 0
-                  ? `Choose a side for ${waiting} ${waiting === 1 ? 'conflict' : 'conflicts'} to continue.`
-                  : `${writes.length} ${writes.length === 1 ? 'change' : 'changes'} ready.`}
+                  ? say.chooseSides(waiting)
+                  : say.changesReady(writes.length)}
           </p>
+          {shared && <p>{say.keepsInk}</p>}
         </div>
       )}
     </div>
@@ -231,22 +233,25 @@ interface MarkProps {
 }
 
 const Mark = ({ cell, name, reading, item, hint, choice, onRead, onConfirm, onChoose }: MarkProps) => {
+  const words = useWords();
+  const say = words.review;
+  const show = (value: CellValue): string => showValue(value, words);
   const group = useId();
   const field = useRef<HTMLInputElement>(null);
   const title = cell.column.title;
   return (
     <div className="mark">
-      <Crop image={cell.crop} label={`Picture of ${title.toLowerCase()} for ${name}`} />
+      <Crop image={cell.crop} label={say.picture(title.toLowerCase(), name)} />
       <div className="reading">
         {typeof reading === 'boolean' ? (
           <label className="tick">
             <input type="checkbox" checked={reading} onChange={(event) => onRead(event.target.checked)} />
             {title}
-            {cell.verdict === 'unsure' && ' (faint mark, please check)'}
+            {cell.verdict === 'unsure' && ` ${say.faint}`}
           </label>
         ) : (
           <label>
-            {title}: what does it say?
+            {say.whatDoesItSay(title)}
             <input
               ref={field}
               type="text"
@@ -260,36 +265,32 @@ const Mark = ({ cell, name, reading, item, hint, choice, onRead, onConfirm, onCh
         )}
         {hint && (
           <div className="hint">
-            <p id={`${group}-hint`}>
-              {hint === 'suggested'
-                ? 'Suggested. Check it against the picture.'
-                : 'Could not read it. Type what it says.'}
-            </p>
+            <p id={`${group}-hint`}>{hint === 'suggested' ? say.suggested : say.unclear}</p>
             {hint === 'suggested' && (
               <button
                 type="button"
-                aria-label={`Looks right: ${title.toLowerCase()} for ${name}`}
+                aria-label={say.looksRightFor(title.toLowerCase(), name)}
                 onClick={() => {
                   // This button is about to go away, so leave the keyboard somewhere useful.
                   field.current?.focus();
                   onConfirm();
                 }}
               >
-                Looks right
+                {say.looksRight}
               </button>
             )}
           </div>
         )}
-        {item && item.outcome !== 'conflict' && <p className="outcome">{OUTCOME[item.outcome]}</p>}
+        {item && item.outcome !== 'conflict' && <p className="outcome">{say.outcome[item.outcome]}</p>}
         {item?.outcome === 'conflict' && (
           <fieldset className="conflict">
-            <legend>Both sides changed this. Which one is right?</legend>
+            <legend>{say.conflict}</legend>
             <Plies
               plies={[
-                { side: 'printed', label: 'The page said', children: show(item.printed) },
+                { side: 'printed', label: words.sides.printed, children: show(item.printed) },
                 {
                   side: 'pen',
-                  label: 'The pen wrote',
+                  label: words.sides.pen,
                   children: (
                     <label>
                       <input
@@ -304,7 +305,7 @@ const Mark = ({ cell, name, reading, item, hint, choice, onRead, onConfirm, onCh
                 },
                 {
                   side: 'record',
-                  label: 'The record says now',
+                  label: words.sides.record,
                   children: (
                     <label>
                       <input
@@ -325,11 +326,3 @@ const Mark = ({ cell, name, reading, item, hint, choice, onRead, onConfirm, onCh
     </div>
   );
 };
-
-const plural = (count: number, word: string): string => (count === 1 ? word : `${word}s`);
-
-const OUTCOME = {
-  apply: 'Nobody changed this since printing, so the pen wins.',
-  already: 'The record already says this.',
-  'row-gone': 'This person was removed while the page was out. Nothing will be written.',
-} as const;

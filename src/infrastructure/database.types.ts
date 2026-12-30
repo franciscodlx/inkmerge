@@ -5,6 +5,60 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      merges: {
+        Row: {
+          changes: Json;
+          id: string;
+          kept: Json | null;
+          merged_at: string;
+          merged_by: string | null;
+          round_id: string;
+          sheet_id: string;
+          team_id: string;
+          undone_at: string | null;
+          undone_by: string | null;
+        };
+        Insert: {
+          changes: Json;
+          id?: string;
+          kept?: Json | null;
+          merged_at?: string;
+          merged_by?: string | null;
+          round_id: string;
+          sheet_id: string;
+          team_id: string;
+          undone_at?: string | null;
+          undone_by?: string | null;
+        };
+        Update: {
+          changes?: Json;
+          id?: string;
+          kept?: Json | null;
+          merged_at?: string;
+          merged_by?: string | null;
+          round_id?: string;
+          sheet_id?: string;
+          team_id?: string;
+          undone_at?: string | null;
+          undone_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'merges_round_id_team_id_fkey';
+            columns: ['round_id', 'team_id'];
+            isOneToOne: false;
+            referencedRelation: 'rounds';
+            referencedColumns: ['id', 'team_id'];
+          },
+          {
+            foreignKeyName: 'merges_sheet_id_fkey';
+            columns: ['sheet_id'];
+            isOneToOne: false;
+            referencedRelation: 'sheets';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       records: {
         Row: {
           cells: Json;
@@ -172,8 +226,23 @@ export type Database = {
         Returns: string;
       };
       join_team: { Args: { code: string }; Returns: string };
+      merge_page: {
+        Args: { changes: Json; page: string; target_round: string };
+        Returns: {
+          column_key: string;
+          current_value: Json;
+          row_id: string;
+        }[];
+      };
       pulse: { Args: never; Returns: string };
       take_reading: { Args: never; Returns: boolean };
+      undo_merge: {
+        Args: { target_merge: string };
+        Returns: {
+          column_key: string;
+          row_id: string;
+        }[];
+      };
       write_cells: {
         Args: { target_round: string; writes: Json };
         Returns: {

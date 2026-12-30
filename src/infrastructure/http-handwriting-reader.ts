@@ -1,6 +1,6 @@
 import type { HandwritingReader, Reading } from '@/application/ports';
 import type { GrayImage } from '@/domain/ink';
-import { contextOf } from './browser-photo';
+import { canvasFrom } from './browser-photo';
 
 /** Set when the server has a model to ask. See next.config.ts. */
 export const readingsAvailable = process.env.HANDWRITING === 'on';
@@ -33,14 +33,7 @@ const readingFrom = (json: unknown): Reading => {
   return typeof note === 'string' ? { status: 'read', text: note } : { status: 'unavailable' };
 };
 
-const toPng = (image: GrayImage): Promise<Blob> => {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const rgba = new Uint8ClampedArray(image.pixels.length * 4);
-  image.pixels.forEach((value, i) => rgba.set([value, value, value, 255], i * 4));
-  contextOf(canvas).putImageData(new ImageData(rgba, image.width, image.height), 0, 0);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No picture'))), 'image/png');
+const toPng = (image: GrayImage): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    canvasFrom(image).toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No picture'))), 'image/png');
   });
-};

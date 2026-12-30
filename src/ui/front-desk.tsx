@@ -13,6 +13,7 @@ import {
   type Team,
   teamSpace,
 } from '@/infrastructure/team-space';
+import { type Say, SILENCE, useLanguage, useSaying, useWords } from './language';
 import { Workspace } from './workspace';
 
 type Account =
@@ -27,8 +28,10 @@ const INVITATION = 'inkmerge.invitation';
 export const FrontDesk = () => {
   const [account, setAccount] = useState<Account>({ status: 'checking' });
   const [invitation, setInvitation] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
-  const [demo, setDemo] = useState<{ run: number; list: Table; arrival?: string }>({
+  const { account: words, lists } = useWords();
+  const language = useLanguage();
+  const [notice, setNotice] = useSaying();
+  const [demo, setDemo] = useState<{ run: number; list: Table; arrival?: Say }>({
     run: 0,
     list: mealRoute,
   });
@@ -67,15 +70,12 @@ export const FrontDesk = () => {
   const attempt = async (work: (client: Backend) => Promise<void>): Promise<void> => {
     const client = backend();
     if (!client) return;
-    setNotice('');
+    setNotice(SILENCE);
     try {
       await work(client);
     } catch (error) {
-      setNotice(
-        error instanceof BackendError && error.hint === 'team-limit'
-          ? 'You are already in 5 teams, which is the limit.'
-          : 'The team records could not be reached. Check your connection and try again.',
-      );
+      const full = error instanceof BackendError && error.hint === 'team-limit';
+      setNotice(({ account: say }) => (full ? say.teamLimit : say.teamUnreachable));
     }
   };
 
@@ -87,7 +87,7 @@ export const FrontDesk = () => {
   const signIn = (page: 'sign-in' | 'sign-up') =>
     attempt((client) => {
       window.location.assign(
-        client.auth.hostedSignInUrl({ redirectUri: `${window.location.origin}/`, page }),
+        client.auth.hostedSignInUrl({ redirectUri: `${window.location.origin}/`, page, lang: language }),
       );
       return Promise.resolve();
     });
@@ -97,7 +97,7 @@ export const FrontDesk = () => {
       const teamId = await joinTeam(client, code);
       dropInvitation();
       if (teamId === null) {
-        setNotice('This invitation does not match any team. Ask for a new link.');
+        setNotice(({ account: say }) => say.badInvitation);
         return;
       }
       await openTeam(client, teamId);
@@ -118,24 +118,18 @@ export const FrontDesk = () => {
 
   return (
     <>
-      <section className={team ? 'account account-team' : 'account'} aria-label="Account">
-        {account.status === 'checking' && <p>Checking whether you are signed in. The demo below is ready.</p>}
-        {account.status === 'unavailable' && (
-          <p>This is the demo, and it stays in your browser. Team sign-in is not available right now.</p>
-        )}
+      <section className={team ? 'account account-team' : 'account'} aria-label={words.label}>
+        {account.status === 'checking' && <p>{words.checking}</p>}
+        {account.status === 'unavailable' && <p>{words.unavailable}</p>}
         {account.status === 'signed-out' && (
           <>
-            <p>
-              {invitation
-                ? 'You have been invited to a team. Sign in or create an account to join it.'
-                : 'This is the demo, and it stays in your browser. Sign in to share live records with your team.'}
-            </p>
+            <p>{invitation ? words.invitedOut : words.demo}</p>
             <div className="actions">
               <button type="button" onClick={() => void signIn('sign-in')}>
-                Sign in
+                {words.signIn}
               </button>
               <button type="button" onClick={() => void signIn('sign-up')}>
-                Create an account
+                {words.signUp}
               </button>
             </div>
           </>
@@ -144,12 +138,12 @@ export const FrontDesk = () => {
           <>
             {invitation && (
               <div className="actions">
-                <p>You have been invited to a team.</p>
+                <p>{words.invited}</p>
                 <button type="button" className="primary" onClick={() => void accept(invitation)}>
-                  Join the team
+                  {words.join}
                 </button>
                 <button type="button" onClick={dropInvitation}>
-                  Not now
+                  {words.notNow}
                 </button>
               </div>
             )}
@@ -168,7 +162,7 @@ export const FrontDesk = () => {
                   }
                 />
                 <button type="button" onClick={() => void signOut()}>
-                  Sign out
+                  {words.signOut}
                 </button>
               </>
             )}
@@ -191,19 +185,20 @@ export const FrontDesk = () => {
           space={browserSpace}
           initial={demo.list}
           arrival={demo.arrival}
-          newListEffect="It replaces the list in this browser, so download that one first if you need it."
+          solo
+          newListEffect={lists.demoEffect}
           onNewList={(list) => {
             try {
               startBrowserList(list);
             } catch {
-              return Promise.resolve('This browser has no room left for the list.');
+              return Promise.resolve<Say>((now) => now.lists.noRoom);
             }
-            setDemo({ run: demo.run + 1, list, arrival: `${list.title} is ready.` });
+            setDemo({ run: demo.run + 1, list, arrival: (now) => now.lists.ready(list.title) });
             return Promise.resolve(null);
           }}
           onStartOver={() => {
             resetBrowserSpace();
-            setDemo({ run: demo.run + 1, list: mealRoute, arrival: 'The example is back.' });
+            setDemo({ run: demo.run + 1, list: mealRoute, arrival: (now) => now.lists.exampleBack });
           }}
         />
       )}
@@ -218,21 +213,21 @@ interface TeamWorkspaceProps {
 }
 
 const TeamWorkspace = ({ client, team, onListsChanged }: TeamWorkspaceProps) => {
-  const [open, setOpen] = useState<{ id: string | undefined; arrival?: string }>({ id: team.lists[0]?.id });
+  const { lists } = useWords();
+  const [open, setOpen] = useState<{ id: string | undefined; arrival?: Say }>({ id: team.lists[0]?.id });
   const listId = open.id;
   const space = useMemo(() => listId && teamSpace(client, team.id, listId), [client, team.id, listId]);
   if (!space) return null;
 
-  const add = async (list: Table): Promise<string | null> => {
+  const add = async (list: Table): Promise<Say | null> => {
     try {
       const id = await addList(client, team.id, list);
       await onListsChanged();
-      setOpen({ id, arrival: `${list.title} is ready, and the team can see it.` });
+      setOpen({ id, arrival: (now) => now.lists.readyForTeam(list.title) });
       return null;
     } catch (error) {
-      return error instanceof BackendError && error.hint === 'list-limit'
-        ? 'Your team already has 20 lists, which is the limit.'
-        : 'Your list was not saved. Check your connection and try again.';
+      const full = error instanceof BackendError && error.hint === 'list-limit';
+      return (now) => (full ? now.lists.limit : now.lists.notSaved);
     }
   };
 
@@ -241,12 +236,12 @@ const TeamWorkspace = ({ client, team, onListsChanged }: TeamWorkspaceProps) => 
       key={space.id}
       space={space}
       arrival={open.arrival}
-      newListEffect="It is added next to your team’s other lists."
+      newListEffect={lists.teamEffect}
       onNewList={add}
       lists={
         team.lists.length > 1 && (
           <label className="pick">
-            List
+            {lists.pick}
             <select value={space.id} onChange={(event) => setOpen({ id: event.target.value })}>
               {team.lists.map(({ id, title }) => (
                 <option key={id} value={id}>
@@ -262,6 +257,7 @@ const TeamWorkspace = ({ client, team, onListsChanged }: TeamWorkspaceProps) => 
 };
 
 const NewTeam = ({ onCreate }: { readonly onCreate: (name: string) => Promise<void> }) => {
+  const { account: words } = useWords();
   const [busy, setBusy] = useState(false);
   const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -274,13 +270,13 @@ const NewTeam = ({ onCreate }: { readonly onCreate: (name: string) => Promise<vo
   return (
     <form onSubmit={(event) => void submit(event)}>
       <label>
-        Name your team
+        {words.nameTeam}
         <input type="text" name="team" required maxLength={80} autoComplete="organization" />
       </label>
       <button type="submit" className="primary" disabled={busy}>
-        Create the team
+        {words.createTeam}
       </button>
-      <p>It starts with the example round, and you can invite people by link.</p>
+      <p>{words.createTeamHelp}</p>
     </form>
   );
 };
@@ -293,6 +289,7 @@ interface TeamBarProps {
 }
 
 const TeamBar = ({ team, teams, onPick, onSignOut }: TeamBarProps) => {
+  const { account: words } = useWords();
   const id = useId();
   const [inviting, setInviting] = useState(false);
   const link = `${window.location.origin}/#join=${team.inviteCode}`;
@@ -302,7 +299,7 @@ const TeamBar = ({ team, teams, onPick, onSignOut }: TeamBarProps) => {
       <div className="account-row">
         {teams.length > 1 ? (
           <label className="pick">
-            Team
+            {words.team}
             <select value={team.id} onChange={(event) => onPick(event.target.value)}>
               {teams.map(({ id: value, name }) => (
                 <option key={value} value={value}>
@@ -313,7 +310,7 @@ const TeamBar = ({ team, teams, onPick, onSignOut }: TeamBarProps) => {
           </label>
         ) : (
           <p>
-            Team: <strong>{team.name}</strong>
+            {words.team}: <strong>{team.name}</strong>
           </p>
         )}
         <button
@@ -325,15 +322,15 @@ const TeamBar = ({ team, teams, onPick, onSignOut }: TeamBarProps) => {
             setCopied(false);
           }}
         >
-          Invite someone
+          {words.invite}
         </button>
         <button type="button" onClick={onSignOut}>
-          Sign out
+          {words.signOut}
         </button>
       </div>
-      <p>Everyone in the team sees these records.</p>
+      <p>{words.shared}</p>
       <div id={`${id}-invite`} hidden={!inviting} className="invite">
-        <label htmlFor={id}>Anyone with this link can join {team.name}</label>
+        <label htmlFor={id}>{words.inviteLink(team.name)}</label>
         <div className="actions">
           <input id={id} type="text" readOnly value={link} onFocus={(event) => event.target.select()} />
           <button
@@ -346,10 +343,10 @@ const TeamBar = ({ team, teams, onPick, onSignOut }: TeamBarProps) => {
               );
             }}
           >
-            Copy the link
+            {words.copy}
           </button>
         </div>
-        <p role="status">{copied ? 'Copied' : ''}</p>
+        <p role="status">{copied ? words.copied : ''}</p>
       </div>
     </>
   );
